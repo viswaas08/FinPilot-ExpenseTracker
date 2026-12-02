@@ -181,6 +181,7 @@ class ExpenseController extends StateNotifier<ExpenseState> {
     String accountType = 'Bank Account',
     String accountSubType = 'HDFC Bank',
     String? payerOrVendor,
+    List<String> tags = const [],
   }) async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
@@ -198,6 +199,7 @@ class ExpenseController extends StateNotifier<ExpenseState> {
         accountType: accountType,
         accountSubType: accountSubType,
         payerOrVendor: payerOrVendor,
+        tags: tags,
       );
       await _repository.addExpense(newExpense);
       await loadExpenses();

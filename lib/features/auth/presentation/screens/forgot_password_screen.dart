@@ -2,12 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:expense_tracker/core/presentation/widgets/custom_text_field.dart';
-import 'package:expense_tracker/core/presentation/widgets/error_banner.dart';
-import 'package:expense_tracker/core/presentation/widgets/glass_container.dart';
-import 'package:expense_tracker/core/presentation/widgets/liquid_background.dart';
-import 'package:expense_tracker/core/presentation/widgets/primary_button.dart';
-import 'package:expense_tracker/core/theme/app_colors.dart';
+import 'package:expense_tracker/core/design_system/finpilot_ui.dart';
 import 'package:expense_tracker/features/auth/presentation/controllers/auth_controller.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
@@ -20,7 +15,6 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
-
   Timer? _cooldownTimer;
   int _cooldownSeconds = 0;
 
@@ -32,184 +26,126 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 
   void _startCooldown([int seconds = 60]) {
-    setState(() {
-      _cooldownSeconds = seconds;
-    });
+    setState(() => _cooldownSeconds = seconds);
     _cooldownTimer?.cancel();
     _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) return;
       if (_cooldownSeconds > 1) {
-        setState(() {
-          _cooldownSeconds--;
-        });
+        setState(() => _cooldownSeconds--);
       } else {
         timer.cancel();
-        setState(() {
-          _cooldownSeconds = 0;
-        });
+        setState(() => _cooldownSeconds = 0);
       }
     });
   }
 
-  void _handleReset() async {
+  Future<void> _handleReset() async {
     if (_cooldownSeconds > 0) return;
-    if (_formKey.currentState?.validate() ?? false) {
-      final success = await ref.read(authControllerProvider.notifier).sendPasswordResetEmail(
-            _emailController.text.trim(),
-          );
-      if (success && mounted) {
-        _startCooldown(60);
-      }
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final success = await ref
+        .read(authControllerProvider.notifier)
+        .sendPasswordResetEmail(_emailController.text.trim());
+    if (success && mounted) {
+      _startCooldown(60);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider);
-    final theme = Theme.of(context);
+    final fp = context.fpColors;
 
     return Scaffold(
-      body: LiquidBackground(
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24.0),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
+      backgroundColor: fp.background,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(context.horizontalPadding),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: FinPilotCard(
+                padding: const EdgeInsets.all(FinPilotSpacing.s24),
                 child: Form(
                   key: _formKey,
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: IconButton(
-                          icon: const Icon(Icons.arrow_back_ios_new_rounded),
-                          onPressed: () => context.pop(),
-                        ),
+                      Row(
+                        children: [
+                          IconButton(
+                            tooltip: 'Back',
+                            icon: Icon(Icons.arrow_back_rounded, color: fp.textPrimary),
+                            onPressed: () => context.pop(),
+                          ),
+                          FinPilotSpacing.gap8,
+                          Expanded(
+                            child: Text(
+                              'Reset password',
+                              style: FinPilotTypography.heading2(fp.textPrimary),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 16),
-                      Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.15),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.lock_reset_rounded,
-                          size: 38,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
+                      FinPilotSpacing.gap8,
                       Text(
-                        'Reset Password',
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.8,
-                        ),
-                        textAlign: TextAlign.center,
+                        'Enter your account email and we will send a password reset link.',
+                        style: FinPilotTypography.bodySmall(fp.textSecondary),
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        "Enter your registered email address and we'll send you instructions to reset your password.",
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 28),
-
-                      if (authState.errorMessage != null)
-                        ErrorBanner(message: authState.errorMessage!),
-
-                      if (authState.successMessage != null)
+                      FinPilotSpacing.gap20,
+                      if (authState.errorMessage != null) ...[
                         Container(
-                          padding: const EdgeInsets.all(14),
-                          margin: const EdgeInsets.only(bottom: 18),
+                          padding: const EdgeInsets.all(FinPilotSpacing.s12),
                           decoration: BoxDecoration(
-                            color: AppColors.income.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: AppColors.income.withValues(alpha: 0.3)),
+                            color: fp.error.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
+                            border: Border.all(color: fp.error.withValues(alpha: 0.4)),
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.check_circle_outline, color: AppColors.income, size: 22),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      authState.successMessage!,
-                                      style: const TextStyle(
-                                        color: AppColors.income,
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (_cooldownSeconds > 0) ...[
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Please wait ${_cooldownSeconds}s before requesting another email.',
-                                  style: TextStyle(
-                                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ],
+                          child: Text(
+                            authState.errorMessage!,
+                            style: FinPilotTypography.bodySmall(fp.error),
                           ),
                         ),
-
-                      GlassContainer(
-                        borderRadius: 36.0,
-                        padding: const EdgeInsets.all(28),
-                        child: Column(
-                          children: [
-                            CustomTextField(
-                              label: 'Email Address',
-                              hintText: 'name@example.com',
-                              controller: _emailController,
-                              prefixIcon: Icons.email_outlined,
-                              keyboardType: TextInputType.emailAddress,
-                              validator: (value) {
-                                if (value == null || value.isEmpty) {
-                                  return 'Please enter your email';
-                                }
-                                if (!value.contains('@')) {
-                                  return 'Please enter a valid email';
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 28),
-                            PrimaryButton(
-                              label: _cooldownSeconds > 0
-                                  ? 'Resend Email in ${_cooldownSeconds}s'
-                                  : 'Send Recovery Email',
-                              isLoading: authState.isLoading,
-                              onPressed: _cooldownSeconds > 0 ? null : _handleReset,
-                            ),
-                          ],
+                        FinPilotSpacing.gap16,
+                      ],
+                      if (authState.successMessage != null) ...[
+                        Container(
+                          padding: const EdgeInsets.all(FinPilotSpacing.s12),
+                          decoration: BoxDecoration(
+                            color: fp.success.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
+                            border: Border.all(color: fp.success.withValues(alpha: 0.4)),
+                          ),
+                          child: Text(
+                            authState.successMessage!,
+                            style: FinPilotTypography.bodySmall(fp.success),
+                          ),
                         ),
+                        FinPilotSpacing.gap16,
+                      ],
+                      FinPilotTextField(
+                        controller: _emailController,
+                        label: 'Email address',
+                        hintText: 'you@example.com',
+                        prefixIcon: Icons.email_outlined,
+                        keyboardType: TextInputType.emailAddress,
+                        validator: (val) {
+                          if (val == null || val.trim().isEmpty) {
+                            return 'Enter your email address.';
+                          }
+                          if (!val.contains('@')) {
+                            return 'Enter a valid email address.';
+                          }
+                          return null;
+                        },
                       ),
-                      const SizedBox(height: 24),
-                      TextButton(
-                        onPressed: () => context.pop(),
-                        child: Text(
-                          'Back to Sign In',
-                          style: TextStyle(
-                            color: theme.colorScheme.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                      FinPilotSpacing.gap24,
+                      FinPilotButton(
+                        label: _cooldownSeconds > 0
+                            ? 'Resend in ${_cooldownSeconds}s'
+                            : 'Send Reset Link',
+                        expand: true,
+                        isLoading: authState.isLoading,
+                        onPressed: _cooldownSeconds > 0 ? null : _handleReset,
                       ),
                     ],
                   ),
@@ -222,4 +158,3 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     );
   }
 }
-

@@ -1,232 +1,190 @@
 import 'package:flutter/material.dart';
-import 'app_colors.dart';
-import 'app_tokens.dart';
+import 'package:expense_tracker/core/design_system/finpilot_colors.dart';
+import 'package:expense_tracker/core/design_system/finpilot_spacing.dart';
+import 'package:expense_tracker/core/design_system/finpilot_typography.dart';
 
 abstract class AppTheme {
-  static ThemeData get lightTheme {
-    const colorScheme = ColorScheme.light(
-      primary: AppColors.primary,
+  static ThemeData get lightTheme => _buildTheme(Brightness.light, FinPilotColors.light);
+  static ThemeData get darkTheme => _buildTheme(Brightness.dark, FinPilotColors.dark);
+
+  static ThemeData _buildTheme(Brightness brightness, FinPilotColors fp) {
+    final isDark = brightness == Brightness.dark;
+    final colorScheme = ColorScheme(
+      brightness: brightness,
+      primary: fp.primary,
       onPrimary: Colors.white,
-      secondary: AppColors.secondary,
-      onSecondary: Colors.white,
-      tertiary: AppColors.tertiary,
-      surface: AppColors.lightSurface,
-      onSurface: AppColors.lightTextPrimary,
-      surfaceContainerHighest: AppColors.lightSurfaceVariant,
-      error: AppColors.expense,
+      secondary: fp.secondaryAccent,
+      onSecondary: isDark ? fp.background : Colors.white,
+      tertiary: fp.warning,
+      onTertiary: Colors.white,
+      error: fp.error,
       onError: Colors.white,
-      outline: AppColors.lightBorder,
+      surface: fp.surface,
+      onSurface: fp.textPrimary,
+      surfaceContainerHighest: fp.secondaryBackground,
+      outline: fp.border,
     );
+
+    final baseTextTheme = isDark ? ThemeData.dark().textTheme : ThemeData.light().textTheme;
 
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
+      brightness: brightness,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: AppColors.lightBackground,
-      fontFamily: 'Roboto',
-      textTheme: ThemeData.light().textTheme.apply(
-        decoration: TextDecoration.none,
-        fontFamily: 'Roboto',
-        bodyColor: AppColors.lightTextPrimary,
-        displayColor: AppColors.lightTextPrimary,
+      scaffoldBackgroundColor: fp.background,
+      fontFamily: FinPilotTypography.fontFamily,
+      fontFamilyFallback: FinPilotTypography.fontFamilyFallback,
+      extensions: <ThemeExtension<dynamic>>[fp],
+      textTheme: baseTextTheme.copyWith(
+        displayLarge: FinPilotTypography.display(fp.textPrimary),
+        headlineLarge: FinPilotTypography.heading1(fp.textPrimary),
+        headlineMedium: FinPilotTypography.heading2(fp.textPrimary),
+        headlineSmall: FinPilotTypography.heading3(fp.textPrimary),
+        titleLarge: FinPilotTypography.title(fp.textPrimary),
+        titleMedium: FinPilotTypography.title(fp.textPrimary).copyWith(fontSize: 15),
+        bodyLarge: FinPilotTypography.body(fp.textPrimary),
+        bodyMedium: FinPilotTypography.bodySmall(fp.textSecondary),
+        labelLarge: FinPilotTypography.label(fp.textPrimary),
+        bodySmall: FinPilotTypography.caption(fp.textSecondary),
       ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent,
+      dividerTheme: DividerThemeData(
+        color: fp.border,
+        thickness: 1,
+        space: 1,
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: fp.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        centerTitle: false,
         scrolledUnderElevation: 0,
-        iconTheme: IconThemeData(color: AppColors.lightTextPrimary),
-        titleTextStyle: TextStyle(
-          color: AppColors.lightTextPrimary,
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          decoration: TextDecoration.none,
-        ),
+        centerTitle: false,
+        iconTheme: IconThemeData(color: fp.textPrimary),
+        titleTextStyle: FinPilotTypography.heading3(fp.textPrimary),
       ),
       cardTheme: CardThemeData(
-        color: AppColors.lightSurface,
+        color: fp.surface,
         elevation: 0,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusLg),
-          side: const BorderSide(color: AppColors.lightBorder, width: 1),
+          borderRadius: BorderRadius.circular(FinPilotSpacing.radiusLg),
+          side: BorderSide(color: fp.border, width: 1),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.lightSurface,
-        elevation: 6,
+        backgroundColor: fp.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusXl),
+          borderRadius: BorderRadius.circular(FinPilotSpacing.radiusXl),
+          side: BorderSide(color: fp.border, width: 1),
         ),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: AppColors.lightSurface,
-        elevation: 8,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppTokens.radiusXl)),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: fp.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(FinPilotSpacing.radiusXl)),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.lightSurfaceVariant.withValues(alpha: 0.5),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        fillColor: fp.secondaryBackground,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: FinPilotSpacing.s16,
+          vertical: FinPilotSpacing.s16,
+        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
+          borderSide: BorderSide(color: fp.border, width: 1),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-          borderSide: const BorderSide(color: AppColors.lightBorder, width: 1),
+          borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
+          borderSide: BorderSide(color: fp.border, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-          borderSide: const BorderSide(color: AppColors.primary, width: 2),
+          borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
+          borderSide: BorderSide(color: fp.primary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-          borderSide: const BorderSide(color: AppColors.expense, width: 1.5),
+          borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
+          borderSide: BorderSide(color: fp.error, width: 1.5),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-          borderSide: const BorderSide(color: AppColors.expense, width: 2),
+          borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
+          borderSide: BorderSide(color: fp.error, width: 2),
         ),
-        hintStyle: const TextStyle(color: AppColors.lightTextSecondary, fontSize: 14),
+        hintStyle: FinPilotTypography.bodySmall(fp.textMuted),
+        labelStyle: FinPilotTypography.label(fp.textSecondary),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
+          backgroundColor: fp.primary,
           foregroundColor: Colors.white,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          minimumSize: const Size(FinPilotSpacing.minTouchTarget, FinPilotSpacing.minTouchTarget),
+          padding: const EdgeInsets.symmetric(
+            horizontal: FinPilotSpacing.s20,
+            vertical: FinPilotSpacing.s12,
+          ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+            borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
           ),
-          textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
+          textStyle: FinPilotTypography.label(Colors.white).copyWith(fontSize: 14),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: fp.textPrimary,
+          minimumSize: const Size(FinPilotSpacing.minTouchTarget, FinPilotSpacing.minTouchTarget),
+          padding: const EdgeInsets.symmetric(
+            horizontal: FinPilotSpacing.s20,
+            vertical: FinPilotSpacing.s12,
           ),
+          side: BorderSide(color: fp.border, width: 1),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: fp.primary,
+          minimumSize: const Size(FinPilotSpacing.minTouchTarget, FinPilotSpacing.minTouchTarget),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
+          ),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size(FinPilotSpacing.minTouchTarget, FinPilotSpacing.minTouchTarget),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: AppColors.lightSurface,
-        indicatorColor: AppColors.primary.withValues(alpha: 0.12),
-        elevation: 2,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      ),
-    );
-  }
-
-  static ThemeData get darkTheme {
-    const colorScheme = ColorScheme.dark(
-      primary: AppColors.primary,
-      onPrimary: Colors.white,
-      secondary: AppColors.secondary,
-      onSecondary: Colors.white,
-      tertiary: AppColors.tertiary,
-      surface: AppColors.darkSurface,
-      onSurface: AppColors.darkTextPrimary,
-      surfaceContainerHighest: AppColors.darkSurfaceVariant,
-      error: AppColors.expense,
-      onError: Colors.white,
-      outline: AppColors.darkBorder,
-    );
-
-    return ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      colorScheme: colorScheme,
-      scaffoldBackgroundColor: AppColors.darkBackground,
-      fontFamily: 'Roboto',
-      textTheme: ThemeData.dark().textTheme.apply(
-        decoration: TextDecoration.none,
-        fontFamily: 'Roboto',
-        bodyColor: AppColors.darkTextPrimary,
-        displayColor: AppColors.darkTextPrimary,
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
+        backgroundColor: fp.surface,
+        indicatorColor: fp.primary.withValues(alpha: 0.14),
         elevation: 0,
-        centerTitle: false,
-        scrolledUnderElevation: 0,
-        iconTheme: IconThemeData(color: AppColors.darkTextPrimary),
-        titleTextStyle: TextStyle(
-          color: AppColors.darkTextPrimary,
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          decoration: TextDecoration.none,
-        ),
-      ),
-      cardTheme: CardThemeData(
-        color: AppColors.darkSurface,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusLg),
-          side: const BorderSide(color: AppColors.darkBorder, width: 1),
-        ),
-      ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.darkSurface,
-        elevation: 6,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusXl),
-        ),
-      ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: AppColors.darkSurface,
-        elevation: 8,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppTokens.radiusXl)),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: AppColors.darkSurfaceVariant.withValues(alpha: 0.4),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-          borderSide: const BorderSide(color: AppColors.darkBorder, width: 1),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-          borderSide: const BorderSide(color: AppColors.primary, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-          borderSide: const BorderSide(color: AppColors.expense, width: 1.5),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-          borderSide: const BorderSide(color: AppColors.expense, width: 2),
-        ),
-        hintStyle: const TextStyle(color: AppColors.darkTextSecondary, fontSize: 14),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-          ),
-          textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: AppColors.darkSurface,
-        indicatorColor: AppColors.primary.withValues(alpha: 0.24),
-        elevation: 2,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(color: selected ? fp.primary : fp.textSecondary, size: 22);
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return FinPilotTypography.caption(selected ? fp.primary : fp.textSecondary)
+              .copyWith(fontWeight: selected ? FontWeight.w700 : FontWeight.w500);
+        }),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: fp.elevatedSurface,
+        contentTextStyle: FinPilotTypography.bodySmall(fp.textPrimary),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
+          side: BorderSide(color: fp.border),
+        ),
       ),
     );
   }
 }
-

@@ -1,0 +1,252 @@
+================================================================================
+FINPILOT EXPENSE TRACKER — OVERALL SITE OVERVIEW & COMPLETE WORKING FLOWS
+================================================================================
+
+1. HOSTING & DEPLOYMENT OVERVIEW
+--------------------------------------------------------------------------------
+- Live Hosting Provider : Firebase Hosting
+- Firebase Project ID   : expense-tracker-f9567
+- Live Web URLs         : https://expense-tracker-f9567.web.app
+                          https://expense-tracker-f9567.firebaseapp.com
+- Hosting Config        : firebase.json (serves Flutter web build from "build/web",
+                          rewrites all routes "**" -> "/index.html" for SPA routing,
+                          disables caching on .js/.css/.wasm/.html, enables CORS
+                          on font files).
+- Automated CI/CD       : .github/workflows/production_pipeline.yml
+                          1) Runs `flutter analyze` and `flutter test --coverage`
+                          2) Builds Android release APK & AAB
+                          3) Builds Flutter Web bundle (`flutter build web --release`)
+                          4) Publishes GitHub Release on main/master
+                          5) Deploys `build/web` to Firebase Hosting (`live` channel)
+- Alternative Hosting   : Docker + Nginx (Dockerfile, docker-compose.yml, nginx.conf)
+                          exposing the web build on port 8080.
+- Backend Gateway       : Node.js / Express / TypeScript (`backend/src/index.ts`)
+                          documented in DEPLOYMENT.md for Firebase Functions /
+                          Cloud Run or Docker (port 5000).
+- Note on Repo Layout   : The primary live web/mobile app is the Flutter app in
+                          `lib/`. The repo also contains a `FinPilot/` KMP/Compose
+                          Multiplatform directory and `backend/` API gateway.
+
+
+2. TECH STACK & ARCHITECTURE (FLUTTER APP IN `lib/`)
+--------------------------------------------------------------------------------
+- Framework             : Flutter (Dart SDK >=3.0.0 <4.0.0)
+- State Management / DI : flutter_riverpod + riverpod_annotation
+- Routing               : go_router (declarative routing + auth redirect guard)
+- Local Storage         : Hive (`hive`, `hive_flutter`) — 11 local boxes for
+                          offline-first persistence & caching
+- Cloud Backend         : Firebase Core, Firebase Auth, Cloud Firestore,
+                          Firebase Storage, Google Sign-In
+- Networking            : dio, http
+- Email Service         : Brevo SMTP/Email API (`BrevoEmailService`)
+- AI Engine             : Google Gemini 1.5 Flash REST API + offline fallback
+- Charts & UI           : fl_chart, custom Quantum/LiquidGlass design system
+                          (`lib/core/design_system/`, `lib/core/theme/`),
+                          light & dark theme support, FpsMonitor
+
+
+3. APP STARTUP & INITIALIZATION FLOW
+--------------------------------------------------------------------------------
+Entry point: `lib/main.dart`
+
+1. `StartupOptimizer.initialize()` (`lib/core/performance/startup_optimizer.dart`):
+   - Calls `WidgetsFlutterBinding.ensureInitialized()`
+   - Runs in parallel:
+     a) `HiveService.init()` -> opens 11 Hive boxes:
+        - `expenses_box`
+        - `categories_box`
+        - `auth_box`
+        - `ai_insights_box`
+        - `budget_box`
+        - `recurring_box`
+        - `notifications_box`
+        - `notification_settings_box`
+        - `settings_box`
+        - `savings_goals_box`
+        - `income_box`
+     b) `PerformanceManager().init()`
+2. `CacheManager.configureImageCache()` configures image caching.
+3. `FirebaseService.init()` (`lib/core/firebase/firebase_service.dart`):
+   - Initializes Firebase with `DefaultFirebaseOptions.currentPlatform`.
+   - On mobile (`!kIsWeb`), enables Firestore offline persistence with unlimited
+     cache size.
+   - If Firebase init fails, sets `_isInitialized = false` and continues in
+     offline/local mode without crashing.
+4. Launches `ProviderScope` (injecting `hiveServiceProvider` and
+   `firebaseServiceProvider`) -> `ExpenseTrackerApp` (`MaterialApp.router` with
+   `AppTheme.lightTheme`, `AppTheme.darkTheme`, `themeProvider`, `routerProvider`,
+   and `FpsMonitor`).
+
+
+4. AUTHENTICATION & ROUTE GUARD FLOW
+--------------------------------------------------------------------------------
+Router: `lib/routing/app_router.dart`
+Controller: `lib/features/auth/presentation/controllers/auth_controller.dart`
+Repository: `lib/features/auth/data/repositories/auth_repository_impl.dart`
+
+A. Route Guard (`GoRouter.redirect`):
+   - `initialLocation`: `/home`
+   - Watches `authControllerProvider` (`authState.isAuthenticated`).
+   - If NOT authenticated and NOT on `/login`, `/register`, or `/forgot-password`
+     -> redirects to `/login`.
+   - If authenticated and on `/login`, `/register`, or `/forgot-password`
+     -> redirects to `/home`.
+
+B. Session Restoration (`AuthRepositoryImpl._initSession`):
+   - Reads saved session from Hive (`auth_box`, key `current_user`).
+   - If a session exists and `rememberMe` is `true`, restores the user immediately.
+   - If Firebase is initialized, listens to `FirebaseAuth.instance.authStateChanges()`,
+     derives a stable user ID (`user_<sanitized_email>`), updates Hive `auth_box`,
+     and emits the user to `_authStateController`.
+
+C. Auth Actions:
+   - Email/Password Sign-In (`/login`) -> `authController.signIn(email, password)`
+   - Registration (`/register`) -> `authController.signUp(email, password, name)`
+   - Google Sign-In -> `authController.signInWithGoogle()`
+   - Forgot Password (`/forgot-password`) -> `authController.sendPasswordResetEmail(email)`
+     (integrates with `BrevoEmailService` at `https://api.brevo.com/v3/smtp/email`
+     for custom HTML reset emails)
+   - Sign Out -> clears session and redirects to `/login`.
+
+
+5. SITE NAVIGATION & SCREEN MAP
+--------------------------------------------------------------------------------
+A. Main Shell (`/home` -> `MainScaffold` in `lib/features/navigation/presentation/screens/main_scaffold.dart`):
+   - Responsive breakpoint: Desktop/Web (`width >= 900px`) vs Mobile (`< 900px`).
+   - Top Navbar includes:
+     1) FinPilot PRO logo (returns to Dashboard tab)
+     2) 5 Primary Navigation Tabs (desktop center bar / mobile nav):
+        - Tab 0: Dashboard (`PersonalFinanceDashboardScreen`)
+        - Tab 1: Google Sheets (`GoogleSheetsScreen`, badge: `SHEETS`)
+        - Tab 2: Analytics (`AnalyticsScreen`)
+        - Tab 3: Income & Accounts (`IncomeTrackerScreen`)
+        - Tab 4: Budgets & Goals (`BudgetDashboardScreen`)
+     3) Right Quick Actions:
+        - Google Sheets Sync Status pill (switches to Sheets tab or triggers `syncNow()`)
+        - `+ Add Expense` button -> pushes `/add-expense`
+        - Theme Toggle button (`themeProvider.toggleTheme()`)
+        - Notifications button -> opens `NotificationCenterScreen`
+        - Settings button -> opens `SettingsDashboardScreen`
+
+B. All GoRouter Routes (`lib/routing/app_router.dart`):
+   - `/login`              -> `LoginScreen`
+   - `/register`           -> `RegisterScreen`
+   - `/forgot-password`    -> `ForgotPasswordScreen`
+   - `/home`               -> `MainScaffold` (5-tab shell)
+   - `/add-expense`        -> `ExpenseFormScreen`
+   - `/expense-detail/:id` -> `ExpenseDetailScreen`
+   - `/categories`         -> `CategoryManagementScreen`
+   - `/ai-insights`        -> `AIInsightsScreen`
+   - `/budget`             -> `BudgetDashboardScreen`
+   - `/savings-goals`      -> `SavingsGoalsDashboardScreen`
+   - `/recurring`          -> `RecurringDashboardScreen`
+   - `/pricing`            -> `PricingPlansScreen`
+   - `/google-sheets`      -> `GoogleSheetsScreen`
+   - `/analytics`          -> `AnalyticsDashboardScreen`
+   - `/income`             -> `IncomeTrackerScreen`
+   - `/notifications`      -> `NotificationCenterScreen`
+   - `/settings`           -> `SettingsDashboardScreen`
+
+
+6. CORE FEATURE WORKING FLOWS
+--------------------------------------------------------------------------------
+
+A. EXPENSE TRACKING & OFFLINE-FIRST SYNC FLOW
+   Files: `lib/features/expenses/data/repositories/expense_repository_impl.dart`,
+          `expense_local_datasource.dart`, `expense_remote_datasource.dart`
+   - Read (`getExpenses`):
+     1) Resolves active user ID from Hive session / FirebaseAuth.
+     2) Attempts to fetch from Firestore (`_remoteDataSource.getExpenses`).
+     3) If non-empty, caches all expenses into Hive (`expenses_box`) and returns.
+     4) On network/remote error, falls back to local Hive (`_localDataSource`).
+   - Real-time Stream (`watchExpenses`):
+     Streams from Firestore and mirrors updates into Hive `expenses_box`.
+   - Write (`addExpense`, `updateExpense`, `deleteExpense`):
+     1) Writes immediately to local Hive (`_localDataSource`) so UI updates
+        without blocking.
+     2) Attempts remote write to Firestore (`_remoteDataSource`), catching and
+        logging any remote error so offline usage never crashes.
+
+B. GOOGLE SHEETS INTEGRATION FLOW
+   Files: `lib/features/google_sheets/presentation/controllers/google_sheets_controller.dart`,
+          `lib/features/google_sheets/data/services/google_sheets_service.dart`,
+          `backend/src/sheetsService.ts`
+   - Client Flow (`GoogleSheetsController`):
+     1) Loads saved `GoogleSheetsConfig` on init.
+     2) `connectGoogleAccount`: stores connected account email, spreadsheet ID,
+        spreadsheet URL, and `lastSyncTime` via `GoogleSheetsService`.
+     3) `syncNow`: connects if needed, updates `lastSyncTime`, and reports sync
+        completion for transactions, budgets, and accounts.
+     4) `createNewSpreadsheet` / `openPrebuiltTemplate` / `openConnectedSpreadsheet`:
+        launches Google Sheets URLs externally via `url_launcher`.
+     5) `updateCustomSpreadsheetUrl`: extracts spreadsheet ID from `/d/<id>/`
+        and saves custom sheet link.
+   - Backend Gateway Flow (`backend/src/index.ts`):
+     - `GET  /api/sheets/auth-url` : generates Google OAuth2 authorization URL
+     - `POST /api/sheets/callback` : exchanges OAuth code for access/refresh tokens
+     - `POST /api/sheets/create`   : creates a FinPilot spreadsheet via Sheets API
+
+C. AI FINANCIAL INSIGHTS FLOW
+   Files: `lib/services/gemini_service.dart`, `backend/src/aiService.ts`
+   - Client Flow (`GeminiService.generateFinancialInsights`):
+     1) Checks Hive `ai_insights_box` (`cached_insights`); returns cached result
+        if generated less than 1 hour ago.
+     2) Maps `ExpenseEntity` list into a structured summary (title, amount,
+        category, isIncome, date).
+     3) If `GEMINI_API_KEY` is configured via `--dart-define`, calls Gemini REST
+        API (`gemini-1.5-flash:generateContent`) expecting strict JSON with:
+        - `financialScore`, `healthLabel`
+        - `predictedNextMonthSpending`, `predictedSavings`, `predictionRiskLevel`
+        - `savingSuggestions`, `spendingHabits`, `budgetWarnings`
+        - `positiveHabits`, `areasForImprovement`, `confidenceScore`
+     4) If API key is absent or request fails, runs `_generateOfflineInsights`
+        fallback simulator and caches result in Hive.
+   - Backend Gateway Flow (`backend/src/index.ts`):
+     - `POST /api/ai/categorize` : server-side transaction categorization
+     - `POST /api/ai/chat`       : server-side financial advice chat
+
+D. BUDGETS, SAVINGS GOALS, RECURRING & INCOME FLOWS
+   - Budgets (`lib/features/budget/`):
+     Tracks monthly budgets and category progress (`budget_box`), computes
+     budget health score (`budget_health_score_card.dart`) and per-category
+     progress (`category_budget_progress_card.dart`).
+   - Savings Goals (`lib/features/savings_goals/`):
+     Manages target goals and contributions persisted in Hive (`savings_goals_box`).
+   - Recurring Transactions (`lib/features/recurring/`):
+     Manages subscriptions and recurring bills/income in Hive (`recurring_box`).
+   - Income & Accounts (`lib/features/income/`):
+     Tracks income streams and account balances persisted in Hive (`income_box`).
+   - Categories (`lib/features/categories/`):
+     Customizes expense/income categories persisted in Hive (`categories_box`).
+
+E. ANALYTICS, NOTIFICATIONS, PRICING & SETTINGS FLOWS
+   - Analytics (`lib/features/analytics/`):
+     Visualizes spending trends, category breakdowns, and cash flow via `fl_chart`.
+   - Notifications (`lib/features/notifications/`):
+     Stores alerts and notification preferences in Hive (`notifications_box`,
+     `notification_settings_box`).
+   - Pricing (`lib/features/pricing/`):
+     Displays FinPilot subscription tiers (`PricingPlansScreen`).
+   - Settings (`lib/features/settings/`):
+     Manages theme mode (`themeProvider`), biometric lock (`BiometricService`
+     using `local_auth`), profile/preferences (`settings_box`), and sign-out.
+
+
+7. FEATURE MODULE DIRECTORY SUMMARY (`lib/features/`)
+--------------------------------------------------------------------------------
+- `ai_insights`   : AI financial health score, predictions, & recommendations
+- `analytics`     : Charts, spending breakdowns, and trend analysis
+- `auth`          : Login, register, password reset, Google Sign-In, session
+- `budget`        : Monthly & category budgets, health score cards
+- `categories`    : Expense/income category management
+- `dashboard`     : Personal finance overview & quick summary widgets
+- `expenses`      : Expense CRUD, detail view, local Hive + Firestore sync
+- `google_sheets` : Google Sheets connection, sync status, template launcher
+- `income`        : Income & account tracking
+- `navigation`    : Responsive `MainScaffold` (desktop navbar / mobile layout)
+- `notifications` : Notification center & alert settings
+- `pricing`       : Subscription plans screen
+- `recurring`     : Recurring bills & subscriptions dashboard
+- `savings_goals` : Savings goals tracking dashboard
+- `settings`      : App settings, theme toggle, biometric auth, account
+================================================================================
