@@ -1,6 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:expense_tracker/core/firebase/firebase_service.dart';
 import 'package:expense_tracker/core/storage/hive_service.dart';
+import 'package:expense_tracker/core/sync/firestore_collection_sync.dart';
+import 'package:expense_tracker/core/sync/sync_engine.dart';
+import 'package:expense_tracker/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:expense_tracker/features/categories/domain/entities/transaction_category.dart';
 
 enum CategoryFilterType { all, custom, system, withBudget }
@@ -84,9 +89,30 @@ class CategoryState {
 
 class CategoryController extends StateNotifier<CategoryState> {
   final HiveService _hiveService;
+  final FirestoreCollectionSync? _cloudSync;
+  StreamSubscription<List<Map<String, dynamic>>>? _sub;
+  static const String _collection = 'categories';
 
-  CategoryController(this._hiveService) : super(const CategoryState()) {
+  CategoryController(this._hiveService, [this._cloudSync])
+      : super(const CategoryState()) {
     _loadCategories();
+    final cloudSync = _cloudSync;
+    if (cloudSync != null) {
+      _sub = cloudSync.watchCollection(_collection).listen((items) async {
+        if (items.isEmpty) return;
+        final parsed = items.map((map) => TransactionCategory.fromJson(map)).toList();
+        for (final cat in parsed) {
+          await _hiveService.saveCategory(cat.id, cat.toJson());
+        }
+        state = state.copyWith(categories: parsed);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadCategories() async {
@@ -138,6 +164,12 @@ class CategoryController extends StateNotifier<CategoryState> {
     state = state.copyWith(categories: updated);
 
     await _hiveService.saveCategory(newCategory.id, newCategory.toJson());
+    await _cloudSync?.upsert(
+      recordType: 'category',
+      collectionName: _collection,
+      recordId: newCategory.id,
+      payload: newCategory.toJson(),
+    );
   }
 
   Future<void> updateCategory(TransactionCategory category) async {
@@ -151,6 +183,12 @@ class CategoryController extends StateNotifier<CategoryState> {
     state = state.copyWith(categories: updatedList);
 
     await _hiveService.saveCategory(category.id, category.toJson());
+    await _cloudSync?.upsert(
+      recordType: 'category',
+      collectionName: _collection,
+      recordId: category.id,
+      payload: category.toJson(),
+    );
   }
 
   Future<bool> deleteCategory(String id) async {
@@ -163,12 +201,23 @@ class CategoryController extends StateNotifier<CategoryState> {
     state = state.copyWith(categories: updatedList);
 
     await _hiveService.saveCategory(id, {}); // Delete or clear from box
+    await _cloudSync?.delete(
+      recordType: 'category',
+      collectionName: _collection,
+      recordId: id,
+    );
     return true;
   }
 }
 
 final categoryControllerProvider =
     StateNotifierProvider<CategoryController, CategoryState>((ref) {
+  ref.watch(authControllerProvider);
   final hiveService = ref.watch(hiveServiceProvider);
-  return CategoryController(hiveService);
+  final firebase = ref.watch(firebaseServiceProvider);
+  final syncEngine = ref.watch(syncEngineProvider);
+  return CategoryController(
+    hiveService,
+    FirestoreCollectionSync(firebase, syncEngine),
+  );
 });

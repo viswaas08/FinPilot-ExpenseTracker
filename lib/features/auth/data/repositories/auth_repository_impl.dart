@@ -30,15 +30,17 @@ class AuthRepositoryImpl implements AuthRepository {
     _initSession();
   }
 
-  String _deriveStableUserId(String? email, String? fallbackUid) {
+  /// Canonical user ID: ALWAYS prefer FirebaseAuth UID so Android and Web
+  /// resolve to the exact same Firestore `users/{uid}` document.
+  String _deriveStableUserId(String? email, String? firebaseUid) {
+    if (firebaseUid != null && firebaseUid.trim().isNotEmpty) {
+      return firebaseUid.trim();
+    }
     if (email != null && email.trim().contains('@')) {
       final sanitized = email.trim().toLowerCase().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
-      return 'user_$sanitized';
+      return 'local_$sanitized';
     }
-    if (fallbackUid != null && fallbackUid.trim().isNotEmpty) {
-      return fallbackUid.trim();
-    }
-    return 'user_viswaas08_gmail_com';
+    return 'local_user';
   }
 
   String _formatDisplayName(String? name, String? email) {
@@ -300,15 +302,11 @@ class AuthRepositoryImpl implements AuthRepository {
           debugPrint('Firebase signInWithCredential failed: $e');
         }
 
-        if (fbUser == null && fb.FirebaseAuth.instance.currentUser == null) {
-          try {
-            final anonCred = await fb.FirebaseAuth.instance.signInAnonymously();
-            fbUser = anonCred.user;
-          } catch (e) {
-            debugPrint('Firebase signInAnonymously fallback error: $e');
-          }
-        } else {
-          fbUser ??= fb.FirebaseAuth.instance.currentUser;
+        if (fbUser == null) {
+          throw const AuthFailure(
+            message: 'Google Sign-In could not authenticate with Firebase. Please check your connection and try again.',
+            code: 'firebase-google-auth-failed',
+          );
         }
       }
 
@@ -338,6 +336,7 @@ class AuthRepositoryImpl implements AuthRepository {
       _authStateController.add(user);
       return user;
     } catch (e) {
+      if (e is AuthFailure) rethrow;
       final errStr = e.toString();
       debugPrint('Google Sign-In Exception: $errStr');
 
@@ -345,36 +344,10 @@ class AuthRepositoryImpl implements AuthRepository {
         throw const AuthFailure(message: 'Google Sign-In canceled');
       }
 
-      fb.User? activeFbUser;
-      if (_firebaseService.isInitialized && fb.FirebaseAuth.instance.currentUser == null) {
-        try {
-          final anonCred = await fb.FirebaseAuth.instance.signInAnonymously();
-          activeFbUser = anonCred.user;
-        } catch (_) {}
-      } else if (_firebaseService.isInitialized) {
-        activeFbUser = fb.FirebaseAuth.instance.currentUser;
-      }
-
-      final email = activeFbUser?.email ?? googleUser?.email ?? 'viswaas08@gmail.com';
-      final resolvedName = _formatDisplayName(activeFbUser?.displayName ?? googleUser?.displayName, email);
-      final stableId = _deriveStableUserId(email, activeFbUser?.uid);
-
-      final fallbackUser = UserEntity(
-        id: stableId,
-        email: email,
-        displayName: resolvedName,
-        photoUrl: activeFbUser?.photoURL ?? googleUser?.photoUrl ?? 'https://picsum.photos/seed/googleuser/200',
-        createdAt: DateTime.now(),
+      throw AuthFailure(
+        message: 'Google Sign-In failed: ${errStr.replaceAll('Exception: ', '')}',
+        code: 'google-sign-in-failed',
       );
-
-      _cachedUser = fallbackUser;
-      if (_rememberMe) {
-        final json = UserModel.fromEntity(fallbackUser).toJson();
-        json['rememberMe'] = true;
-        await _hiveService.saveUserSession(json);
-      }
-      _authStateController.add(fallbackUser);
-      return fallbackUser;
     }
   }
 
@@ -425,6 +398,7 @@ class AuthRepositoryImpl implements AuthRepository {
     }
     _cachedUser = null;
     await _hiveService.clearUserSession();
+    await _hiveService.clearAllFinancialBoxes();
     _authStateController.add(null);
   }
 }

@@ -15,6 +15,7 @@ import 'package:expense_tracker/features/notifications/presentation/screens/noti
 import 'package:expense_tracker/features/recurring/presentation/screens/recurring_dashboard_screen.dart';
 import 'package:expense_tracker/features/savings_goals/presentation/screens/savings_goals_dashboard_screen.dart';
 import 'package:expense_tracker/features/settings/presentation/screens/settings_dashboard_screen.dart';
+import 'package:expense_tracker/features/settings/presentation/screens/sync_diagnostics_screen.dart';
 
 import 'package:expense_tracker/features/analytics/presentation/screens/analytics_dashboard_screen.dart';
 import 'package:expense_tracker/features/income/presentation/screens/income_tracker_screen.dart';
@@ -262,6 +263,16 @@ final routerProvider = Provider<GoRouter>((ref) {
               ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
               child: child,
             );
+          },
+        ),
+      ),
+      GoRoute(
+        path: '/sync-diagnostics',
+        pageBuilder: (context, state) => CustomTransitionPage(
+          key: state.pageKey,
+          child: const SyncDiagnosticsScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return FadeTransition(opacity: animation, child: child);
           },
         ),
       ),

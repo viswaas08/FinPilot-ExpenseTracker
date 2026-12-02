@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:expense_tracker/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:expense_tracker/features/categories/domain/entities/transaction_category.dart';
 import 'package:expense_tracker/features/recurring/data/repositories/recurring_repository_impl.dart';
 import 'package:expense_tracker/features/recurring/domain/entities/recurring_transaction_entity.dart';
@@ -46,9 +48,19 @@ class RecurringState {
 
 class RecurringController extends StateNotifier<RecurringState> {
   final RecurringRepositoryImpl _repository;
+  StreamSubscription<List<RecurringTransactionEntity>>? _sub;
 
   RecurringController(this._repository) : super(const RecurringState()) {
     _loadOrInitializeSchedules();
+    _sub = _repository.watchRecurringTransactions().listen((remoteList) {
+      _processSchedules(remoteList);
+    });
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
   }
 
   void _loadOrInitializeSchedules() {
@@ -155,6 +167,7 @@ class RecurringController extends StateNotifier<RecurringState> {
 
 final recurringControllerProvider =
     StateNotifierProvider<RecurringController, RecurringState>((ref) {
+  ref.watch(authControllerProvider);
   final repository = ref.watch(recurringRepositoryProvider);
   return RecurringController(repository);
 });

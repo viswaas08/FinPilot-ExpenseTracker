@@ -1,6 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:expense_tracker/core/firebase/firebase_service.dart';
+import 'package:expense_tracker/core/sync/firestore_collection_sync.dart';
+import 'package:expense_tracker/core/sync/sync_engine.dart';
 import 'package:expense_tracker/core/theme/app_colors.dart';
+import 'package:expense_tracker/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:expense_tracker/core/presentation/widgets/titanium_transaction_tile.dart';
 import 'package:expense_tracker/core/design_system/quantum_tokens.dart';
 import 'package:expense_tracker/core/design_system/quantum_button.dart';
@@ -52,34 +57,71 @@ class IncomeEntity {
 
 class IncomeNotifier extends StateNotifier<List<IncomeEntity>> {
   final HiveService _hiveService;
+  final FirestoreCollectionSync? _cloudSync;
+  StreamSubscription<List<Map<String, dynamic>>>? _sub;
+  static const String _collection = 'income';
 
-  IncomeNotifier(this._hiveService) : super([]) {
+  IncomeNotifier(this._hiveService, [this._cloudSync]) : super([]) {
     _loadIncomes();
+    final cloudSync = _cloudSync;
+    if (cloudSync != null) {
+      _sub = cloudSync.watchCollection(_collection).listen((items) async {
+        final parsed = items.map(IncomeEntity.fromJson).toList();
+        for (final inc in parsed) {
+          await _hiveService.saveIncome(inc.id, inc.toJson());
+        }
+        state = parsed;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
   }
 
   void _loadIncomes() {
     final raw = _hiveService.getAllIncome();
     if (raw.isNotEmpty) {
-      state = raw.map((json) => IncomeEntity.fromJson(Map<String, dynamic>.from(json as Map))).toList();
+      state = raw.map((json) => IncomeEntity.fromJson(Map<String, dynamic>.from(json))).toList();
     } else {
       state = [];
     }
   }
 
   Future<void> addIncome(IncomeEntity income) async {
-    await _hiveService.saveIncome(income.id, income.toJson());
+    final json = income.toJson();
+    await _hiveService.saveIncome(income.id, json);
     state = [...state, income];
+    await _cloudSync?.upsert(
+      recordType: 'income',
+      collectionName: _collection,
+      recordId: income.id,
+      payload: json,
+    );
   }
 
   Future<void> deleteIncome(String id) async {
     await _hiveService.deleteIncome(id);
     state = state.where((inc) => inc.id != id).toList();
+    await _cloudSync?.delete(
+      recordType: 'income',
+      collectionName: _collection,
+      recordId: id,
+    );
   }
 }
 
 final incomeControllerProvider = StateNotifierProvider<IncomeNotifier, List<IncomeEntity>>((ref) {
+  ref.watch(authControllerProvider);
   final hiveService = ref.watch(hiveServiceProvider);
-  return IncomeNotifier(hiveService);
+  final firebase = ref.watch(firebaseServiceProvider);
+  final syncEngine = ref.watch(syncEngineProvider);
+  return IncomeNotifier(
+    hiveService,
+    FirestoreCollectionSync(firebase, syncEngine),
+  );
 });
 
 class IncomeTrackerScreen extends ConsumerStatefulWidget {

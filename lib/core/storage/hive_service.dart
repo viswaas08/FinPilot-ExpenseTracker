@@ -13,6 +13,8 @@ class HiveService {
   static const String settingsBoxName = 'settings_box';
   static const String savingsGoalsBoxName = 'savings_goals_box';
   static const String incomeBoxName = 'income_box';
+  static const String syncOutboxBoxName = 'sync_outbox_box';
+  static const String syncLogsBoxName = 'sync_logs_box';
 
   Future<void> init() async {
     await Hive.initFlutter();
@@ -27,6 +29,8 @@ class HiveService {
     await Hive.openBox<Map>(settingsBoxName);
     await Hive.openBox<Map>(savingsGoalsBoxName);
     await Hive.openBox<Map>(incomeBoxName);
+    await Hive.openBox<Map>(syncOutboxBoxName);
+    await Hive.openBox<Map>(syncLogsBoxName);
   }
 
   Box<Map> get _expensesBox => Hive.box<Map>(expensesBoxName);
@@ -40,6 +44,8 @@ class HiveService {
   Box<Map> get _settingsBox => Hive.box<Map>(settingsBoxName);
   Box<Map> get _savingsGoalsBox => Hive.box<Map>(savingsGoalsBoxName);
   Box<Map> get _incomeBox => Hive.box<Map>(incomeBoxName);
+  Box<Map> get _syncOutboxBox => Hive.box<Map>(syncOutboxBoxName);
+  Box<Map> get _syncLogsBox => Hive.box<Map>(syncLogsBoxName);
 
   static Map<String, dynamic> _deepConvertMap(Map input) {
     final Map<String, dynamic> result = {};
@@ -222,18 +228,56 @@ class HiveService {
     await _incomeBox.delete(id);
   }
 
-  Future<void> resetAllData() async {
+  // Sync Outbox operations
+  Future<void> saveOutboxOperation(String operationId, Map<String, dynamic> jsonMap) async {
+    await _syncOutboxBox.put(operationId, jsonMap);
+  }
+
+  List<Map<String, dynamic>> getAllOutboxOperations() {
+    return _syncOutboxBox.values.map((e) => _deepConvertMap(e)).toList();
+  }
+
+  Future<void> deleteOutboxOperation(String operationId) async {
+    await _syncOutboxBox.delete(operationId);
+  }
+
+  Future<void> clearOutbox() async {
+    await _syncOutboxBox.clear();
+  }
+
+  // Sync Diagnostic Logs (capped ring buffer of 50 entries)
+  Future<void> appendSyncLog(String id, Map<String, dynamic> logMap) async {
+    await _syncLogsBox.put(id, logMap);
+    if (_syncLogsBox.length > 50) {
+      final oldestKey = _syncLogsBox.keys.first;
+      await _syncLogsBox.delete(oldestKey);
+    }
+  }
+
+  List<Map<String, dynamic>> getSyncLogs() {
+    return _syncLogsBox.values.map((e) => _deepConvertMap(e)).toList();
+  }
+
+  /// Clears financial boxes when signing out or switching accounts so no
+  /// previous user's data is exposed.
+  Future<void> clearAllFinancialBoxes() async {
     await _expensesBox.clear();
     await _categoriesBox.clear();
-    await _authBox.clear();
     await _aiInsightsBox.clear();
     await _budgetBox.clear();
     await _recurringBox.clear();
+    await _savingsGoalsBox.clear();
+    await _incomeBox.clear();
+    await _syncOutboxBox.clear();
+  }
+
+  Future<void> resetAllData() async {
+    await clearAllFinancialBoxes();
+    await _authBox.clear();
     await _notificationsBox.clear();
     await _notificationSettingsBox.clear();
     await _settingsBox.clear();
-    await _savingsGoalsBox.clear();
-    await _incomeBox.clear();
+    await _syncLogsBox.clear();
   }
 }
 

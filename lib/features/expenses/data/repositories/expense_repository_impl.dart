@@ -1,72 +1,104 @@
 import 'dart:async';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:expense_tracker/core/firebase/firebase_service.dart';
-import 'package:expense_tracker/core/storage/hive_service.dart';
+import 'package:expense_tracker/core/sync/conflict_resolver.dart';
+import 'package:expense_tracker/core/sync/outbox_repository.dart';
+import 'package:expense_tracker/core/sync/sync_engine.dart';
+import 'package:expense_tracker/core/sync/sync_status_provider.dart';
 import 'package:expense_tracker/features/expenses/data/datasources/expense_local_datasource.dart';
 import 'package:expense_tracker/features/expenses/data/datasources/expense_remote_datasource.dart';
+import 'package:expense_tracker/features/expenses/data/models/expense_model.dart';
 import 'package:expense_tracker/features/expenses/domain/entities/expense_entity.dart';
 import 'package:expense_tracker/features/expenses/domain/repositories/expense_repository.dart';
-import 'package:expense_tracker/features/expenses/data/models/expense_model.dart';
 
 class ExpenseRepositoryImpl implements ExpenseRepository {
   final ExpenseLocalDatasource _localDataSource;
   final ExpenseRemoteDatasource _remoteDataSource;
+  final SyncEngine _syncEngine;
+  final OutboxRepository _outbox;
+  final SyncStatusNotifier _syncStatus;
 
   ExpenseRepositoryImpl({
     required ExpenseLocalDatasource localDataSource,
     required ExpenseRemoteDatasource remoteDataSource,
+    required SyncEngine syncEngine,
+    required OutboxRepository outbox,
+    required SyncStatusNotifier syncStatus,
   })  : _localDataSource = localDataSource,
-        _remoteDataSource = remoteDataSource;
+        _remoteDataSource = remoteDataSource,
+        _syncEngine = syncEngine,
+        _outbox = outbox,
+        _syncStatus = syncStatus;
 
-  String _resolveUserId(String userId) {
-    final sessionUser = HiveService().getUserSession();
-    if (sessionUser != null) {
-      final email = sessionUser['email'] as String?;
-      if (email != null && email.contains('@')) {
-        final sanitized = email.trim().toLowerCase().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
-        return 'user_$sanitized';
-      }
-      final id = sessionUser['id'] as String?;
-      if (id != null && id.isNotEmpty && id != 'current_user') {
-        return id;
-      }
-    }
-
-    final authUser = FirebaseAuth.instance.currentUser;
-    if (authUser?.email != null && authUser!.email!.contains('@')) {
-      final sanitized = authUser.email!.trim().toLowerCase().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
-      return 'user_$sanitized';
-    }
-
-    return 'user_viswaas08_gmail_com';
+  String _resolveUserId(String fallback) {
+    return _remoteDataSource.resolveCanonicalUid(fallback) ?? fallback;
   }
 
   @override
   Future<List<ExpenseEntity>> getExpenses([String userId = 'current_user']) async {
-    final targetUser = _resolveUserId(userId);
+    final uid = _resolveUserId(userId);
     try {
-      final remoteModels = await _remoteDataSource.getExpenses(targetUser);
-      if (remoteModels.isNotEmpty) {
-        await _localDataSource.saveAllExpenses(remoteModels);
-        return remoteModels;
-      }
-      return await _localDataSource.getExpenses(targetUser);
-    } catch (_) {
-      return _localDataSource.getExpenses(targetUser);
+      final remoteModels = await _remoteDataSource.getExpenses(uid);
+      final merged = await _mergeRemoteWithLocal(uid, remoteModels);
+      _syncStatus.markSynced();
+      return merged;
+    } catch (e) {
+      debugPrint('ExpenseRepositoryImpl.getExpenses remote error: $e');
+      _syncStatus.markOffline();
+      return _localDataSource.getExpenses(uid);
     }
   }
 
   @override
   Stream<List<ExpenseEntity>> watchExpenses([String userId = 'current_user']) {
-    final targetUser = _resolveUserId(userId);
-    return _remoteDataSource.watchExpenses(targetUser).asyncMap((models) async {
-      if (models.isNotEmpty) {
-        await _localDataSource.saveAllExpenses(models);
-      }
-      return models;
+    final uid = _resolveUserId(userId);
+    return _remoteDataSource.watchExpenses(uid).asyncMap((remoteModels) async {
+      final merged = await _mergeRemoteWithLocal(uid, remoteModels);
+      return merged;
     });
+  }
+
+  Future<List<ExpenseModel>> _mergeRemoteWithLocal(
+    String uid,
+    List<ExpenseModel> remoteModels,
+  ) async {
+    final localModels = await _localDataSource.getExpenses(uid);
+    final localById = {for (final m in localModels) m.id: m};
+    final remoteIds = <String>{};
+    final List<ExpenseModel> result = [];
+
+    for (final remote in remoteModels) {
+      remoteIds.add(remote.id);
+      final hasPending = _outbox.hasPendingForRecord('transaction', remote.id, uid: uid);
+      final decision = ConflictResolver.resolve(
+        localVersion: 1,
+        remoteVersion: 1,
+        hasPendingLocalMutation: hasPending,
+      );
+
+      if (decision.decision == ConflictDecision.keepLocalPending &&
+          localById.containsKey(remote.id)) {
+        result.add(localById[remote.id]!);
+      } else {
+        await _localDataSource.saveExpense(remote);
+        result.add(remote);
+      }
+    }
+
+    // Preserve local items that are still pending upload in the Outbox
+    for (final local in localModels) {
+      if (!remoteIds.contains(local.id)) {
+        if (_outbox.hasPendingForRecord('transaction', local.id, uid: uid)) {
+          result.add(local);
+        } else {
+          // Deleted remotely on another device -> remove locally
+          await _localDataSource.deleteExpense(local.id);
+        }
+      }
+    }
+
+    result.sort((a, b) => b.date.compareTo(a.date));
+    return result;
   }
 
   @override
@@ -78,56 +110,53 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
 
   @override
   Future<void> addExpense(ExpenseEntity expense) async {
-    final targetUser = _resolveUserId(expense.userId);
-    final model = ExpenseModel.fromEntity(expense.copyWith(userId: targetUser));
+    final uid = _resolveUserId(expense.userId);
+    final model = ExpenseModel.fromEntity(expense.copyWith(userId: uid));
     await _localDataSource.saveExpense(model);
-    try {
-      await _remoteDataSource.addExpense(model);
-    } catch (e) {
-      debugPrint('Remote addExpense failed: $e');
-    }
+    await _syncEngine.enqueueUpsert(
+      recordType: 'transaction',
+      collectionName: ExpenseRemoteDatasource.canonicalCollection,
+      recordId: model.id,
+      payload: model.toJson(),
+    );
   }
 
   @override
   Future<void> updateExpense(ExpenseEntity expense) async {
-    final targetUser = _resolveUserId(expense.userId);
-    final model = ExpenseModel.fromEntity(expense.copyWith(userId: targetUser));
+    final uid = _resolveUserId(expense.userId);
+    final model = ExpenseModel.fromEntity(expense.copyWith(userId: uid));
     await _localDataSource.saveExpense(model);
-    try {
-      await _remoteDataSource.updateExpense(model);
-    } catch (e) {
-      debugPrint('Remote updateExpense failed: $e');
-    }
+    await _syncEngine.enqueueUpsert(
+      recordType: 'transaction',
+      collectionName: ExpenseRemoteDatasource.canonicalCollection,
+      recordId: model.id,
+      payload: model.toJson(),
+    );
   }
 
   @override
   Future<void> deleteExpense(String id) async {
     await _localDataSource.deleteExpense(id);
-    try {
-      final targetUser = _resolveUserId('current_user');
-      await _remoteDataSource.deleteExpense(targetUser, id);
-    } catch (e) {
-      debugPrint('Remote deleteExpense failed: $e');
-    }
+    await _syncEngine.enqueueDelete(
+      recordType: 'transaction',
+      collectionName: ExpenseRemoteDatasource.canonicalCollection,
+      recordId: id,
+    );
   }
 }
 
-final expenseLocalDatasourceProvider = Provider<ExpenseLocalDatasource>((ref) {
-  final hiveService = ref.watch(hiveServiceProvider);
-  return ExpenseLocalDatasource(hiveService);
-});
-
-final expenseRemoteDatasourceProvider = Provider<ExpenseRemoteDatasource>((ref) {
-  final firebaseService = ref.watch(firebaseServiceProvider);
-  final hiveService = ref.watch(hiveServiceProvider);
-  return ExpenseRemoteDatasource(firebaseService, hiveService);
-});
-
 final expenseRepositoryProvider = Provider<ExpenseRepository>((ref) {
-  final localDS = ref.watch(expenseLocalDatasourceProvider);
-  final remoteDS = ref.watch(expenseRemoteDatasourceProvider);
+  final localDataSource = ref.watch(expenseLocalDatasourceProvider);
+  final remoteDataSource = ref.watch(expenseRemoteDatasourceProvider);
+  final syncEngine = ref.watch(syncEngineProvider);
+  final outbox = ref.watch(outboxRepositoryProvider);
+  final syncStatus = ref.watch(syncStatusProvider.notifier);
+
   return ExpenseRepositoryImpl(
-    localDataSource: localDS,
-    remoteDataSource: remoteDS,
+    localDataSource: localDataSource,
+    remoteDataSource: remoteDataSource,
+    syncEngine: syncEngine,
+    outbox: outbox,
+    syncStatus: syncStatus,
   );
 });

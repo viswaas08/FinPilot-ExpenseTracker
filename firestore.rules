@@ -2,7 +2,6 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -11,42 +10,76 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // User profile and private financial data collections
+    function validOwnership(userId) {
+      return !('userId' in request.resource.data) || request.resource.data.userId == userId;
+    }
+
+    function validTransactionWrite(userId) {
+      return isOwner(userId)
+        && validOwnership(userId)
+        && (!('amount' in request.resource.data) || request.resource.data.amount is number);
+    }
+
     match /users/{userId} {
       allow read, write: if isOwner(userId);
 
-      // Financial Accounts subcollection
-      match /accounts/{accountId} {
-        allow read, write: if isOwner(userId);
-      }
-
-      // Transactions subcollection
+      // Canonical Transactions subcollection (Expenses & Income)
       match /transactions/{transactionId} {
-        allow read, write: if isOwner(userId);
+        allow read: if isOwner(userId);
+        allow create, update: if validTransactionWrite(userId);
+        allow delete: if isOwner(userId);
       }
 
-      // Budgets subcollection
-      match /budgets/{budgetId} {
-        allow read, write: if isOwner(userId);
+      // Legacy expenses subcollection (read/delete only for safe client migration)
+      match /expenses/{expenseId} {
+        allow read, delete: if isOwner(userId);
+        allow write: if false;
       }
 
-      // Savings Goals subcollection
-      match /savings_goals/{goalId} {
-        allow read, write: if isOwner(userId);
+      match /accounts/{accountId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && validOwnership(userId);
       }
 
-      // Subscriptions & Recurring Transactions subcollection
-      match /subscriptions/{subscriptionId} {
-        allow read, write: if isOwner(userId);
-      }
-
-      // Custom Categories subcollection
       match /categories/{categoryId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && validOwnership(userId);
+      }
+
+      match /budgets/{budgetId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && validOwnership(userId);
+      }
+
+      match /savings_goals/{goalId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && validOwnership(userId);
+      }
+
+      match /recurring_transactions/{recurringId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && validOwnership(userId);
+      }
+
+      match /subscriptions/{subscriptionId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && validOwnership(userId);
+      }
+
+      match /income/{incomeId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && validOwnership(userId);
+      }
+
+      match /ai_insights/{insightId} {
         allow read, write: if isOwner(userId);
       }
 
-      // Sync Mutation Queue
-      match /sync_queue/{queueId} {
+      match /devices/{deviceId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      match /sync_metadata/{metaId} {
         allow read, write: if isOwner(userId);
       }
     }

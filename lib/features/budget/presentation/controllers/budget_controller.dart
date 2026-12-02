@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:expense_tracker/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:expense_tracker/features/budget/data/repositories/budget_repository_impl.dart';
 import 'package:expense_tracker/features/budget/domain/entities/budget_entity.dart';
 import 'package:expense_tracker/features/expenses/domain/entities/expense_entity.dart';
@@ -59,9 +61,24 @@ class BudgetState {
 class BudgetController extends StateNotifier<BudgetState> {
   final BudgetRepositoryImpl _repository;
   final List<ExpenseEntity> _expenses;
+  StreamSubscription<List<BudgetEntity>>? _sub;
 
   BudgetController(this._repository, this._expenses) : super(const BudgetState()) {
     _loadOrInitializeBudget();
+    _sub = _repository.watchBudgets().listen((budgets) {
+      final now = DateTime.now();
+      final monthYear = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+      final match = budgets.where((b) => b.monthYear == monthYear).toList();
+      if (match.isNotEmpty) {
+        _calculateBudgetMetrics(match.first);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
   }
 
   void _loadOrInitializeBudget() {
@@ -197,6 +214,7 @@ class BudgetController extends StateNotifier<BudgetState> {
 
 final budgetControllerProvider =
     StateNotifierProvider<BudgetController, BudgetState>((ref) {
+  ref.watch(authControllerProvider);
   final repository = ref.watch(budgetRepositoryProvider);
   final expenseState = ref.watch(expenseControllerProvider);
   return BudgetController(repository, expenseState.expenses);

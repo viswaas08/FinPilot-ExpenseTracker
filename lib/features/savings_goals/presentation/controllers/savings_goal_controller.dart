@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:expense_tracker/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:expense_tracker/features/savings_goals/data/repositories/savings_goal_repository.dart';
 import 'package:expense_tracker/features/savings_goals/domain/entities/savings_goal_entity.dart';
 
@@ -37,9 +39,19 @@ class SavingsGoalState {
 
 class SavingsGoalController extends StateNotifier<SavingsGoalState> {
   final SavingsGoalRepository _repository;
+  StreamSubscription<List<SavingsGoalEntity>>? _sub;
 
   SavingsGoalController(this._repository) : super(const SavingsGoalState()) {
     loadGoals();
+    _sub = _repository.watchSavingsGoals().listen((remoteGoals) {
+      state = state.copyWith(goals: remoteGoals, isLoading: false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
   }
 
   void loadGoals() {
@@ -98,6 +110,7 @@ class SavingsGoalController extends StateNotifier<SavingsGoalState> {
 
 final savingsGoalControllerProvider =
     StateNotifierProvider<SavingsGoalController, SavingsGoalState>((ref) {
+  ref.watch(authControllerProvider);
   final repository = ref.watch(savingsGoalRepositoryProvider);
   return SavingsGoalController(repository);
 });
