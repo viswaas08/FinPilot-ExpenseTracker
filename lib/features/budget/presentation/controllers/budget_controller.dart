@@ -88,7 +88,7 @@ class BudgetController extends StateNotifier<BudgetState> {
     BudgetEntity? budget = _repository.getBudget(monthYear);
 
     budget ??= BudgetEntity(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: monthYear,
       monthYear: monthYear,
       totalLimit: 0.0,
       categoryBudgets: const [],
@@ -98,6 +98,22 @@ class BudgetController extends StateNotifier<BudgetState> {
     _calculateBudgetMetrics(budget);
   }
 
+  double _matchCategorySpent(String budgetCatName, Map<String, double> catSpentMap) {
+    final target = budgetCatName.trim().toLowerCase();
+    double sum = 0.0;
+    catSpentMap.forEach((expenseCat, amount) {
+      final expLower = expenseCat.trim().toLowerCase();
+      if (expLower == target ||
+          expLower.contains(target) ||
+          target.contains(expLower)) {
+        sum += amount;
+      }
+    });
+    return sum;
+  }
+
+  /// Pure in-memory metric calculation — never writes back to Firestore to avoid
+  /// snapshot feedback loops.
   void _calculateBudgetMetrics(BudgetEntity budget) {
     final now = DateTime.now();
     final currentMonthExpenses = _expenses.where((e) {
@@ -113,48 +129,55 @@ class BudgetController extends StateNotifier<BudgetState> {
       catSpentMap[name] = (catSpentMap[name] ?? 0.0) + exp.amount;
     }
 
-    // Update category spent amounts
     final updatedCategoryBudgets = budget.categoryBudgets.map((catB) {
-      final spent = catSpentMap[catB.categoryName] ?? 0.0;
+      final spent = _matchCategorySpent(catB.categoryName, catSpentMap);
       return catB.copyWith(spentAmount: spent);
     }).toList();
 
     final updatedBudget = budget.copyWith(categoryBudgets: updatedCategoryBudgets);
-    _repository.saveBudget(updatedBudget);
 
-    final totalLimit = updatedBudget.totalLimit > 0 ? updatedBudget.totalLimit : 1.0;
-    final remaining = (totalLimit - totalSpent).clamp(0.0, double.infinity);
+    final hasLimit = updatedBudget.totalLimit > 0;
+    final effectiveLimit = hasLimit ? updatedBudget.totalLimit : 1.0;
+    final remaining = hasLimit
+        ? (updatedBudget.totalLimit - totalSpent).clamp(0.0, double.infinity)
+        : 0.0;
 
     final lastDayOfMonth = DateTime(now.year, now.month + 1, 0).day;
     final daysLeft = (lastDayOfMonth - now.day + 1).clamp(1, 31);
     final dailyAllow = remaining / daysLeft;
 
-    final pctUsed = (totalSpent / totalLimit) * 100;
-    int health = (100 - pctUsed * 0.7).clamp(35, 98).toInt();
+    final pctUsed = hasLimit ? (totalSpent / effectiveLimit) * 100 : 0.0;
+    final int health = hasLimit
+        ? (100 - pctUsed * 0.7).clamp(20, 98).toInt()
+        : 100;
 
-    String healthText = 'Excellent Budget Control';
-    if (health >= 90) {
-      healthText = 'Excellent Budget Control';
-    } else if (health >= 75) {
-      healthText = 'Good Budget Adherence';
-    } else if (health >= 50) {
-      healthText = 'Moderate Budget Watch';
-    } else {
-      healthText = 'High Budget Risk Alert';
+    String healthText = hasLimit ? 'Excellent Budget Control' : 'Set a Monthly Limit';
+    if (hasLimit) {
+      if (health >= 90) {
+        healthText = 'Excellent Budget Control';
+      } else if (health >= 75) {
+        healthText = 'Good Budget Adherence';
+      } else if (health >= 50) {
+        healthText = 'Moderate Budget Watch';
+      } else {
+        healthText = 'High Budget Risk Alert';
+      }
     }
 
     String? alertMsg;
     String? severity;
 
-    if (pctUsed >= 100) {
-      alertMsg = '⚠ Critical: Monthly budget limit exceeded!';
-      severity = 'critical';
-    } else if (pctUsed >= 90) {
-      alertMsg = '⚠ Warning: 90% of monthly budget limit reached.';
-      severity = 'warning';
-    } else if (pctUsed >= 75) {
-      alertMsg = '⚡ Notice: 75% of monthly budget limit used.';
-      severity = 'watch';
+    if (hasLimit) {
+      if (pctUsed >= 100) {
+        alertMsg = 'Critical: Monthly budget limit exceeded!';
+        severity = 'critical';
+      } else if (pctUsed >= 90) {
+        alertMsg = 'Warning: 90% of monthly budget limit reached.';
+        severity = 'warning';
+      } else if (pctUsed >= 75) {
+        alertMsg = 'Notice: 75% of monthly budget limit used.';
+        severity = 'watch';
+      }
     }
 
     state = state.copyWith(
@@ -175,29 +198,57 @@ class BudgetController extends StateNotifier<BudgetState> {
     required List<CategoryBudget> categoryBudgets,
     required bool isCarryForward,
   }) async {
-    if (state.activeBudget == null) return;
+    final now = DateTime.now();
+    final monthYear = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final base = state.activeBudget ??
+        BudgetEntity(
+          id: monthYear,
+          monthYear: monthYear,
+          totalLimit: totalLimit,
+          categoryBudgets: categoryBudgets,
+          isCarryForwardEnabled: isCarryForward,
+          createdAt: now,
+        );
 
-    final updated = state.activeBudget!.copyWith(
+    final updated = base.copyWith(
       totalLimit: totalLimit,
       categoryBudgets: categoryBudgets,
       isCarryForwardEnabled: isCarryForward,
     );
 
-    await _repository.saveBudget(updated);
     _calculateBudgetMetrics(updated);
+    await _repository.saveBudget(updated);
   }
 
   Future<void> addCategoryBudget(CategoryBudget categoryBudget) async {
-    if (state.activeBudget == null) return;
+    final now = DateTime.now();
+    final monthYear = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final base = state.activeBudget ??
+        BudgetEntity(
+          id: monthYear,
+          monthYear: monthYear,
+          totalLimit: 0.0,
+          categoryBudgets: const [],
+          createdAt: now,
+        );
 
-    final currentBudgets = List<CategoryBudget>.from(state.activeBudget!.categoryBudgets);
+    final currentBudgets = List<CategoryBudget>.from(base.categoryBudgets);
     currentBudgets.removeWhere(
-        (b) => b.categoryName.trim().toLowerCase() == categoryBudget.categoryName.trim().toLowerCase());
+      (b) => b.categoryName.trim().toLowerCase() == categoryBudget.categoryName.trim().toLowerCase(),
+    );
     currentBudgets.add(categoryBudget);
 
-    final updated = state.activeBudget!.copyWith(categoryBudgets: currentBudgets);
-    await _repository.saveBudget(updated);
+    final newTotal = base.totalLimit > 0
+        ? base.totalLimit
+        : currentBudgets.fold<double>(0.0, (sum, b) => sum + b.limitAmount);
+
+    final updated = base.copyWith(
+      totalLimit: newTotal,
+      categoryBudgets: currentBudgets,
+    );
+
     _calculateBudgetMetrics(updated);
+    await _repository.saveBudget(updated);
   }
 
   Future<void> deleteCategoryBudget(String categoryName) async {
@@ -207,8 +258,8 @@ class BudgetController extends StateNotifier<BudgetState> {
     currentBudgets.removeWhere((b) => b.categoryName == categoryName);
 
     final updated = state.activeBudget!.copyWith(categoryBudgets: currentBudgets);
-    await _repository.saveBudget(updated);
     _calculateBudgetMetrics(updated);
+    await _repository.saveBudget(updated);
   }
 }
 

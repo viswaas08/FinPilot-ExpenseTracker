@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:expense_tracker/core/design_system/finpilot_ui.dart';
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/features/budget/domain/entities/budget_entity.dart';
 import 'package:expense_tracker/features/budget/presentation/controllers/budget_controller.dart';
@@ -9,6 +11,7 @@ import 'package:expense_tracker/features/budget/presentation/widgets/category_bu
 import 'package:expense_tracker/features/budget/presentation/widgets/monthly_budget_hero_card.dart';
 import 'package:expense_tracker/features/budget/presentation/widgets/smart_budget_alert_banner.dart';
 import 'package:expense_tracker/features/expenses/presentation/screens/expense_form_screen.dart';
+import 'package:expense_tracker/features/savings_goals/presentation/controllers/savings_goal_controller.dart';
 
 class BudgetDashboardScreen extends ConsumerWidget {
   const BudgetDashboardScreen({super.key});
@@ -78,10 +81,35 @@ class BudgetDashboardScreen extends ConsumerWidget {
       ),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        child: ResponsiveContainer(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Quick Savings Goals link
+              FinPilotCard(
+                padding: FinPilotSpacing.compactCardPadding,
+                onTap: () => context.push('/savings-goals'),
+                child: Row(
+                  children: [
+                    Icon(Icons.savings_outlined, color: context.fpColors.primary, size: 22),
+                    FinPilotSpacing.gap12,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Savings Goals', style: FinPilotTypography.title(context.fpColors.textPrimary).copyWith(fontSize: 15)),
+                          Text(
+                            '${ref.watch(savingsGoalControllerProvider).activeGoalsCount} active goal(s) • Tap to view, edit & deposit',
+                            style: FinPilotTypography.caption(context.fpColors.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: context.fpColors.textSecondary),
+                  ],
+                ),
+              ),
+              FinPilotSpacing.gap16,
 
 
             // 2. Active Alert Banner (If crossed thresholds)
@@ -197,25 +225,25 @@ class BudgetDashboardScreen extends ConsumerWidget {
                       children: [
                         ActionChip(
                           avatar: const Icon(Icons.add_rounded, size: 14, color: AppColors.primary),
-                          label: const Text('Food (₹6,000)'),
+                          label: const Text('Food & Dining (₹6,000)'),
                           backgroundColor: AppColors.primary.withValues(alpha: 0.1),
                           side: BorderSide(color: AppColors.primary.withValues(alpha: 0.3)),
                           labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primary),
                           onPressed: () {
                             ref.read(budgetControllerProvider.notifier).addCategoryBudget(
-                                  const CategoryBudget(categoryName: 'Food', limitAmount: 6000.0),
+                                  const CategoryBudget(categoryName: 'Food & Dining', limitAmount: 6000.0),
                                 );
                           },
                         ),
                         ActionChip(
                           avatar: const Icon(Icons.add_rounded, size: 14, color: AppColors.primary),
-                          label: const Text('Bills (₹7,000)'),
+                          label: const Text('Utilities & Bills (₹7,000)'),
                           backgroundColor: AppColors.primary.withValues(alpha: 0.1),
                           side: BorderSide(color: AppColors.primary.withValues(alpha: 0.3)),
                           labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primary),
                           onPressed: () {
                             ref.read(budgetControllerProvider.notifier).addCategoryBudget(
-                                  const CategoryBudget(categoryName: 'Bills', limitAmount: 7000.0),
+                                  const CategoryBudget(categoryName: 'Utilities & Bills', limitAmount: 7000.0),
                                 );
                           },
                         ),
@@ -233,13 +261,13 @@ class BudgetDashboardScreen extends ConsumerWidget {
                         ),
                         ActionChip(
                           avatar: const Icon(Icons.add_rounded, size: 14, color: AppColors.primary),
-                          label: const Text('Transport (₹3,000)'),
+                          label: const Text('Transportation (₹3,000)'),
                           backgroundColor: AppColors.primary.withValues(alpha: 0.1),
                           side: BorderSide(color: AppColors.primary.withValues(alpha: 0.3)),
                           labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primary),
                           onPressed: () {
                             ref.read(budgetControllerProvider.notifier).addCategoryBudget(
-                                  const CategoryBudget(categoryName: 'Transport', limitAmount: 3000.0),
+                                  const CategoryBudget(categoryName: 'Transportation', limitAmount: 3000.0),
                                 );
                           },
                         ),
@@ -267,6 +295,7 @@ class BudgetDashboardScreen extends ConsumerWidget {
             const SizedBox(height: 60),
           ],
         ),
+      ),
       ),
     );
   }

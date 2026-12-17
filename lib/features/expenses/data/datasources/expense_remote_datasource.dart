@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:expense_tracker/core/firebase/canonical_identity.dart';
 import 'package:expense_tracker/core/firebase/firebase_service.dart';
 import 'package:expense_tracker/features/expenses/data/models/expense_model.dart';
 
@@ -17,13 +17,11 @@ class ExpenseRemoteDatasource {
     return FirebaseFirestore.instance;
   }
 
-  /// Canonical Firebase UID. Never derives user IDs from email addresses.
+  /// Canonical Firebase UID. Resolves OAuth & Email/Password to the same UID.
   String? resolveCanonicalUid([String? fallbackUserId]) {
     if (_firebaseService.isInitialized) {
-      final fbUid = FirebaseAuth.instance.currentUser?.uid;
-      if (fbUid != null && fbUid.isNotEmpty) {
-        return fbUid;
-      }
+      final uid = CanonicalIdentity.resolveUid(fallbackUserId);
+      if (uid != null && uid.isNotEmpty) return uid;
     }
     if (fallbackUserId != null &&
         fallbackUserId.isNotEmpty &&

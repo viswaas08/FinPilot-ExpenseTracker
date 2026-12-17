@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:expense_tracker/core/firebase/canonical_identity.dart';
 import 'package:expense_tracker/core/firebase/firebase_service.dart';
 import 'package:expense_tracker/core/sync/sync_engine.dart';
 
@@ -15,7 +15,7 @@ class FirestoreCollectionSync {
 
   String? get currentUid {
     if (!_firebaseService.isInitialized) return null;
-    return FirebaseAuth.instance.currentUser?.uid;
+    return CanonicalIdentity.resolveUid();
   }
 
   Stream<List<Map<String, dynamic>>> watchCollection(String collectionName) {

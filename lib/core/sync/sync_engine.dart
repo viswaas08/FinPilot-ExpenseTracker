@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import 'package:expense_tracker/core/firebase/canonical_identity.dart';
 import 'package:expense_tracker/core/firebase/firebase_service.dart';
 import 'package:expense_tracker/core/sync/outbox_repository.dart';
 import 'package:expense_tracker/core/sync/sync_operation.dart';
@@ -44,7 +45,7 @@ class SyncEngine {
 
   String? get currentFirebaseUid {
     if (!_firebaseService.isInitialized) return null;
-    return FirebaseAuth.instance.currentUser?.uid;
+    return CanonicalIdentity.resolveUid();
   }
 
   static bool isPermanentError(String? code) {

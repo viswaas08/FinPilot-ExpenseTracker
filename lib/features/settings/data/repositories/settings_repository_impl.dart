@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:expense_tracker/core/firebase/canonical_identity.dart';
 import 'package:expense_tracker/core/firebase/firebase_service.dart';
 import 'package:expense_tracker/core/storage/hive_service.dart';
 import 'package:expense_tracker/features/settings/domain/entities/user_preferences_entity.dart';
@@ -58,7 +58,7 @@ class SettingsRepositoryImpl {
   /// and local Hive financial/preferences boxes while keeping the auth session intact.
   Future<void> resetAllData() async {
     if (_firebaseService.isInitialized) {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
+      final uid = CanonicalIdentity.resolveUid();
       if (uid != null && uid.isNotEmpty) {
         final firestore = FirebaseFirestore.instance;
         const collections = [

@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:expense_tracker/core/errors/failures.dart';
+import 'package:expense_tracker/core/firebase/canonical_identity.dart';
 import 'package:expense_tracker/core/firebase/firebase_service.dart';
 import 'package:expense_tracker/core/services/brevo_email_service.dart';
 import 'package:expense_tracker/core/storage/hive_service.dart';
@@ -80,11 +81,12 @@ class AuthRepositoryImpl implements AuthRepository {
     }
 
     if (_firebaseService.isInitialized) {
-      fb.FirebaseAuth.instance.authStateChanges().listen((fbUser) {
+      fb.FirebaseAuth.instance.authStateChanges().listen((fbUser) async {
         if (fbUser != null) {
           final email = fbUser.email ?? 'viswaas08@gmail.com';
           final resolvedName = _formatDisplayName(fbUser.displayName, email);
-          final stableId = _deriveStableUserId(email, fbUser.uid);
+          final canonicalUid = await CanonicalIdentity.resolveAndBindForFirebaseUser(fbUser);
+          final stableId = _deriveStableUserId(email, canonicalUid);
           final user = UserEntity(
             id: stableId,
             email: email,
@@ -96,7 +98,7 @@ class AuthRepositoryImpl implements AuthRepository {
           if (_rememberMe) {
             final json = UserModel.fromEntity(user).toJson();
             json['rememberMe'] = _rememberMe;
-            _hiveService.saveUserSession(json);
+            await _hiveService.saveUserSession(json);
           }
           _authStateController.add(user);
         }
@@ -140,7 +142,8 @@ class AuthRepositoryImpl implements AuthRepository {
         }
         final userEmail = fbUser.email ?? email;
         final resolvedName = _formatDisplayName(fbUser.displayName, userEmail);
-        final stableId = _deriveStableUserId(userEmail, fbUser.uid);
+        final canonicalUid = await CanonicalIdentity.resolveAndBindForFirebaseUser(fbUser);
+        final stableId = _deriveStableUserId(userEmail, canonicalUid);
         final user = UserEntity(
           id: stableId,
           email: userEmail,
@@ -205,7 +208,13 @@ class AuthRepositoryImpl implements AuthRepository {
           throw const AuthFailure(message: 'User registration failed: user profile is empty');
         }
         await fbUser.updateDisplayName(formattedName);
-        final stableId = _deriveStableUserId(email, fbUser.uid);
+        if (!fbUser.emailVerified) {
+          try {
+            await fbUser.sendEmailVerification();
+          } catch (_) {}
+        }
+        final canonicalUid = await CanonicalIdentity.resolveAndBindForFirebaseUser(fbUser);
+        final stableId = _deriveStableUserId(email, canonicalUid);
         final user = UserEntity(
           id: stableId,
           email: email,
@@ -263,7 +272,8 @@ class AuthRepositoryImpl implements AuthRepository {
         }
         final email = fbUser.email ?? 'viswaas08@gmail.com';
         final resolvedName = _formatDisplayName(fbUser.displayName, email);
-        final stableId = _deriveStableUserId(email, fbUser.uid);
+        final canonicalUid = await CanonicalIdentity.resolveAndBindForFirebaseUser(fbUser);
+        final stableId = _deriveStableUserId(email, canonicalUid);
         final user = UserEntity(
           id: stableId,
           email: email,
@@ -324,7 +334,10 @@ class AuthRepositoryImpl implements AuthRepository {
         } catch (_) {}
       }
 
-      final stableId = _deriveStableUserId(email, fbUser?.uid);
+      final canonicalUid = fbUser != null
+          ? await CanonicalIdentity.resolveAndBindForFirebaseUser(fbUser)
+          : null;
+      final stableId = _deriveStableUserId(email, canonicalUid);
       final user = UserEntity(
         id: stableId,
         email: email,
@@ -403,6 +416,7 @@ class AuthRepositoryImpl implements AuthRepository {
       } catch (_) {}
     }
     _cachedUser = null;
+    CanonicalIdentity.clear();
     await _hiveService.clearUserSession();
     await _hiveService.clearAllFinancialBoxes();
     _authStateController.add(null);
