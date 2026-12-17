@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:expense_tracker/core/design_system/finpilot_ui.dart';
 import 'package:expense_tracker/core/theme/theme_provider.dart';
+import 'package:expense_tracker/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:expense_tracker/features/auth/presentation/widgets/link_password_dialog.dart';
 import 'package:expense_tracker/features/analytics/presentation/screens/analytics_screen.dart';
 import 'package:expense_tracker/features/budget/presentation/screens/budget_dashboard_screen.dart';
 import 'package:expense_tracker/features/dashboard/presentation/screens/personal_finance_dashboard_screen.dart';
@@ -21,6 +23,24 @@ class MainScaffold extends ConsumerStatefulWidget {
 
 class _MainScaffoldState extends ConsumerState<MainScaffold> {
   int _selectedIndex = 0;
+  bool _passwordPromptOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ref.read(authControllerProvider).needsPasswordLink && !_passwordPromptOpen) {
+        _openPasswordLinkDialog();
+      }
+    });
+  }
+
+  Future<void> _openPasswordLinkDialog() async {
+    _passwordPromptOpen = true;
+    await LinkPasswordDialog.show(context);
+    _passwordPromptOpen = false;
+  }
 
   static const List<Widget> _pages = [
     PersonalFinanceDashboardScreen(),
@@ -67,6 +87,15 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AuthState>(authControllerProvider, (prev, next) {
+      if (next.needsPasswordLink && !_passwordPromptOpen) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_passwordPromptOpen) {
+            _openPasswordLinkDialog();
+          }
+        });
+      }
+    });
     final fp = context.fpColors;
     final isDark = context.isDarkMode;
     final sheetsController = ref.read(googleSheetsControllerProvider.notifier);

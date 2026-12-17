@@ -22,5 +22,9 @@ abstract class AuthRepository {
 
   Future<void> setRememberMe(bool remember);
 
+  bool hasPasswordProvider();
+
+  Future<void> linkPasswordToCurrentUser(String password);
+
   Future<void> signOut();
 }

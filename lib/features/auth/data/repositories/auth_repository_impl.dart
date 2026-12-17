@@ -408,6 +408,39 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  bool hasPasswordProvider() {
+    if (!_firebaseService.isInitialized) return true;
+    final fbUser = fb.FirebaseAuth.instance.currentUser;
+    if (fbUser == null) return true;
+    return fbUser.providerData.any((p) => p.providerId == 'password');
+  }
+
+  @override
+  Future<void> linkPasswordToCurrentUser(String password) async {
+    if (!_firebaseService.isInitialized) return;
+    final fbUser = fb.FirebaseAuth.instance.currentUser;
+    if (fbUser == null || fbUser.email == null || fbUser.email!.isEmpty) {
+      throw const AuthFailure(message: 'No authenticated email found to link password.');
+    }
+    try {
+      final cred = fb.EmailAuthProvider.credential(
+        email: fbUser.email!,
+        password: password,
+      );
+      await fbUser.linkWithCredential(cred);
+    } on fb.FirebaseAuthException catch (e) {
+      if (e.code == 'provider-already-linked') return;
+      if (e.code == 'credential-already-in-use' || e.code == 'email-already-in-use') {
+        throw const AuthFailure(
+          message: 'An email/password account already exists for this email. Both accounts will share your synced data once verified.',
+          code: 'credential-already-in-use',
+        );
+      }
+      throw AuthFailure(message: e.message ?? 'Could not link password.', code: e.code);
+    }
+  }
+
+  @override
   Future<void> signOut() async {
     if (_firebaseService.isInitialized) {
       await fb.FirebaseAuth.instance.signOut();

@@ -9,6 +9,7 @@ class AuthState {
   final String? errorMessage;
   final String? successMessage;
   final bool rememberMe;
+  final bool needsPasswordLink;
 
   const AuthState({
     this.user,
@@ -16,6 +17,7 @@ class AuthState {
     this.errorMessage,
     this.successMessage,
     this.rememberMe = true,
+    this.needsPasswordLink = false,
   });
 
   bool get isAuthenticated => user != null;
@@ -26,6 +28,7 @@ class AuthState {
     String? errorMessage,
     String? successMessage,
     bool? rememberMe,
+    bool? needsPasswordLink,
     bool clearUser = false,
   }) {
     return AuthState(
@@ -34,6 +37,7 @@ class AuthState {
       errorMessage: errorMessage,
       successMessage: successMessage,
       rememberMe: rememberMe ?? this.rememberMe,
+      needsPasswordLink: needsPasswordLink ?? this.needsPasswordLink,
     );
   }
 }
@@ -97,7 +101,12 @@ class AuthController extends StateNotifier<AuthState> {
     state = state.copyWith(isLoading: true, errorMessage: null, successMessage: null);
     try {
       final user = await _authRepository.signInWithGoogle();
-      state = state.copyWith(user: user, isLoading: false);
+      final needsLink = !_authRepository.hasPasswordProvider();
+      state = state.copyWith(
+        user: user,
+        isLoading: false,
+        needsPasswordLink: needsLink,
+      );
       return true;
     } catch (e) {
       state = state.copyWith(
@@ -106,6 +115,20 @@ class AuthController extends StateNotifier<AuthState> {
       );
       return false;
     }
+  }
+
+  Future<String?> linkPassword(String password) async {
+    try {
+      await _authRepository.linkPasswordToCurrentUser(password);
+      state = state.copyWith(needsPasswordLink: false);
+      return null;
+    } catch (e) {
+      return e.toString().replaceAll('Failure(message: ', '').replaceAll(')', '');
+    }
+  }
+
+  void dismissPasswordLinkPrompt() {
+    state = state.copyWith(needsPasswordLink: false);
   }
 
   Future<bool> sendPasswordResetEmail(String email) async {
