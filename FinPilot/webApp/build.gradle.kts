@@ -13,13 +13,6 @@ kotlin {
         }
         binaries.executable()
     }
-
-    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-    wasmJs {
-        browser {
-            commonWebpackConfig {
-                outputFileName = "finpilot.wasm.js"
-            }
         }
         binaries.executable()
     }
