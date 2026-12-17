@@ -15,7 +15,8 @@ class ExpenseLocalDatasource {
             exp.userId == userId ||
             exp.userId.isEmpty ||
             exp.userId == 'current_user' ||
-            exp.userId.startsWith('local_'))
+            exp.userId.startsWith('local_') ||
+            exp.userId.startsWith('user_'))
         .toList();
   }
 

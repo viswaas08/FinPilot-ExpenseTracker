@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:expense_tracker/core/storage/hive_service.dart';
 import 'package:expense_tracker/core/sync/conflict_resolver.dart';
 import 'package:expense_tracker/core/sync/outbox_repository.dart';
 import 'package:expense_tracker/core/sync/sync_engine.dart';
@@ -17,6 +18,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
   final SyncEngine _syncEngine;
   final OutboxRepository _outbox;
   final SyncStatusNotifier _syncStatus;
+  final HiveService _hiveService;
 
   ExpenseRepositoryImpl({
     required ExpenseLocalDatasource localDataSource,
@@ -24,11 +26,13 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     required SyncEngine syncEngine,
     required OutboxRepository outbox,
     required SyncStatusNotifier syncStatus,
+    required HiveService hiveService,
   })  : _localDataSource = localDataSource,
         _remoteDataSource = remoteDataSource,
         _syncEngine = syncEngine,
         _outbox = outbox,
-        _syncStatus = syncStatus;
+        _syncStatus = syncStatus,
+        _hiveService = hiveService;
 
   String _resolveUserId(String fallback) {
     return _remoteDataSource.resolveCanonicalUid(fallback) ?? fallback;
@@ -85,16 +89,34 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       }
     }
 
-    // Preserve local items that are still pending upload in the Outbox
+    final migrationFlagKey = 'legacy_tx_uploaded_$uid';
+    final alreadyMigratedLocal = _hiveService.getBoolFlag(migrationFlagKey);
+
+    // Preserve local items that are still pending upload in the Outbox,
+    // or migrate pre-existing local Android/Web records on first sync.
     for (final local in localModels) {
       if (!remoteIds.contains(local.id)) {
         if (_outbox.hasPendingForRecord('transaction', local.id, uid: uid)) {
           result.add(local);
+        } else if (!alreadyMigratedLocal) {
+          final migrated = ExpenseModel.fromEntity(local.copyWith(userId: uid));
+          await _localDataSource.saveExpense(migrated);
+          await _syncEngine.enqueueUpsert(
+            recordType: 'transaction',
+            collectionName: ExpenseRemoteDatasource.canonicalCollection,
+            recordId: migrated.id,
+            payload: migrated.toJson(),
+          );
+          result.add(migrated);
         } else {
           // Deleted remotely on another device -> remove locally
           await _localDataSource.deleteExpense(local.id);
         }
       }
+    }
+
+    if (!alreadyMigratedLocal) {
+      await _hiveService.setBoolFlag(migrationFlagKey, true);
     }
 
     result.sort((a, b) => b.date.compareTo(a.date));
@@ -151,6 +173,7 @@ final expenseRepositoryProvider = Provider<ExpenseRepository>((ref) {
   final syncEngine = ref.watch(syncEngineProvider);
   final outbox = ref.watch(outboxRepositoryProvider);
   final syncStatus = ref.watch(syncStatusProvider.notifier);
+  final hiveService = ref.watch(hiveServiceProvider);
 
   return ExpenseRepositoryImpl(
     localDataSource: localDataSource,
@@ -158,5 +181,6 @@ final expenseRepositoryProvider = Provider<ExpenseRepository>((ref) {
     syncEngine: syncEngine,
     outbox: outbox,
     syncStatus: syncStatus,
+    hiveService: hiveService,
   );
 });

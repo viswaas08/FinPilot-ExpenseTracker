@@ -198,6 +198,16 @@ class HiveService {
     return _deepConvertMap(data);
   }
 
+  bool getBoolFlag(String key) {
+    final data = _settingsBox.get(key);
+    if (data == null) return false;
+    return data['value'] == true;
+  }
+
+  Future<void> setBoolFlag(String key, bool value) async {
+    await _settingsBox.put(key, {'value': value});
+  }
+
   // Savings Goals operations
   Future<void> saveSavingsGoal(String id, Map<String, dynamic> jsonMap) async {
     await _savingsGoalsBox.put(id, jsonMap);
