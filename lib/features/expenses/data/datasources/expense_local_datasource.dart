@@ -10,8 +10,12 @@ class ExpenseLocalDatasource {
   Future<List<ExpenseModel>> getExpenses(String userId) async {
     final rawList = _hiveService.getAllExpenses();
     return rawList
-        .map((json) => ExpenseModel.fromJson(Map<String, dynamic>.from(json as Map)))
-        .where((exp) => exp.userId == userId || exp.userId.isEmpty)
+        .map((json) => ExpenseModel.fromJson(Map<String, dynamic>.from(json)))
+        .where((exp) =>
+            exp.userId == userId ||
+            exp.userId.isEmpty ||
+            exp.userId == 'current_user' ||
+            exp.userId.startsWith('local_'))
         .toList();
   }
 

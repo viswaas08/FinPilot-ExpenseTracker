@@ -347,6 +347,13 @@ class _SavingsGoalsDashboardScreenState
                           ),
                         );
                       },
+                      onEdit: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (context) => SavingsGoalFormScreen(existingGoal: item),
+                          ),
+                        );
+                      },
                       onAddContribution: () => _showDepositDialog(item.id, item.name),
                     );
                   },

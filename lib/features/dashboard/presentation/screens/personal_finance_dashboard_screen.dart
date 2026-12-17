@@ -7,9 +7,13 @@ import 'package:expense_tracker/core/utils/date_formatter.dart';
 import 'package:expense_tracker/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:expense_tracker/features/budget/presentation/controllers/budget_controller.dart';
 import 'package:expense_tracker/features/dashboard/presentation/widgets/weekly_spending_chart.dart';
+import 'package:expense_tracker/features/expenses/domain/entities/expense_entity.dart';
 import 'package:expense_tracker/features/expenses/presentation/controllers/expense_controller.dart';
+import 'package:expense_tracker/features/recurring/domain/entities/recurring_transaction_entity.dart';
 import 'package:expense_tracker/features/recurring/presentation/controllers/recurring_controller.dart';
+import 'package:expense_tracker/features/savings_goals/domain/entities/savings_goal_entity.dart';
 import 'package:expense_tracker/features/savings_goals/presentation/controllers/savings_goal_controller.dart';
+import 'package:expense_tracker/features/savings_goals/presentation/screens/savings_goal_detail_screen.dart';
 
 class PersonalFinanceDashboardScreen extends ConsumerWidget {
   const PersonalFinanceDashboardScreen({super.key});
@@ -196,7 +200,7 @@ class PersonalFinanceDashboardScreen extends ConsumerWidget {
 }
 
 class _PrimaryDashboardColumn extends StatelessWidget {
-  final List<dynamic> recentTx;
+  final List<ExpenseEntity> recentTx;
   final bool isLoading;
 
   const _PrimaryDashboardColumn({
@@ -275,8 +279,8 @@ class _PrimaryDashboardColumn extends StatelessWidget {
 
 class _SecondaryDashboardColumn extends StatelessWidget {
   final BudgetState budgetState;
-  final List<dynamic> activeGoals;
-  final List<dynamic> upcomingRecurring;
+  final List<SavingsGoalEntity> activeGoals;
+  final List<RecurringTransactionEntity> upcomingRecurring;
 
   const _SecondaryDashboardColumn({
     required this.budgetState,
@@ -346,11 +350,17 @@ class _SecondaryDashboardColumn extends StatelessWidget {
             children: [
               for (int i = 0; i < activeGoals.length; i++) ...[
                 SavingsGoalCard(
-                  title: activeGoals[i].title,
+                  title: activeGoals[i].name,
                   savedAmount: activeGoals[i].savedAmount,
                   targetAmount: activeGoals[i].targetAmount,
                   targetDate: activeGoals[i].targetDate,
-                  onTap: () => context.push('/savings-goals'),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => SavingsGoalDetailScreen(goalId: activeGoals[i].id),
+                      ),
+                    );
+                  },
                 ),
                 if (i < activeGoals.length - 1) FinPilotSpacing.gap8,
               ],
@@ -408,7 +418,7 @@ class _SecondaryDashboardColumn extends StatelessWidget {
                               style: FinPilotTypography.label(fp.textPrimary),
                             ),
                             Text(
-                              DateFormatter.formatShort(upcomingRecurring[i].nextRunDate),
+                              DateFormatter.formatShort(upcomingRecurring[i].nextDueDate),
                               style: FinPilotTypography.caption(fp.textSecondary),
                             ),
                           ],

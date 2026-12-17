@@ -36,7 +36,7 @@ class DangerZoneCard extends StatelessWidget {
             ],
           ),
           content: const Text(
-            'This action is PERMANENT. All your expenses, budgets, savings goals, recurring transactions, and custom categories stored locally will be permanently deleted.',
+            'This action is PERMANENT. All your transactions, budgets, savings goals, recurring schedules, and custom categories stored locally and in Cloud Firestore will be permanently deleted.',
             style: TextStyle(fontSize: 13, height: 1.4),
           ),
           actions: [

@@ -1,4 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:expense_tracker/core/sync/sync_status_provider.dart';
+import 'package:expense_tracker/features/budget/presentation/controllers/budget_controller.dart';
+import 'package:expense_tracker/features/categories/presentation/controllers/category_controller.dart';
+import 'package:expense_tracker/features/expenses/presentation/controllers/expense_controller.dart';
+import 'package:expense_tracker/features/income/presentation/screens/income_tracker_screen.dart';
+import 'package:expense_tracker/features/recurring/presentation/controllers/recurring_controller.dart';
+import 'package:expense_tracker/features/savings_goals/presentation/controllers/savings_goal_controller.dart';
 import 'package:expense_tracker/features/settings/data/repositories/settings_repository_impl.dart';
 import 'package:expense_tracker/features/settings/domain/entities/user_preferences_entity.dart';
 
@@ -36,8 +43,9 @@ class SettingsState {
 
 class SettingsController extends StateNotifier<SettingsState> {
   final SettingsRepositoryImpl _repository;
+  final Ref _ref;
 
-  SettingsController(this._repository) : super(const SettingsState()) {
+  SettingsController(this._repository, this._ref) : super(const SettingsState()) {
     _loadPreferences();
   }
 
@@ -78,7 +86,7 @@ class SettingsController extends StateNotifier<SettingsState> {
 
   Future<void> triggerBackup() async {
     state = state.copyWith(isBackingUp: true, statusMessage: null);
-    await Future.delayed(const Duration(milliseconds: 1200));
+    await Future.delayed(const Duration(milliseconds: 600));
 
     final updated = state.preferences.copyWith(lastBackupDate: DateTime.now());
     await _repository.savePreferences(updated);
@@ -86,33 +94,47 @@ class SettingsController extends StateNotifier<SettingsState> {
     state = state.copyWith(
       preferences: updated,
       isBackingUp: false,
-      statusMessage: 'Local encrypted backup created successfully!',
+      statusMessage: 'Local backup metadata updated successfully!',
     );
   }
 
   Future<void> exportData() async {
     state = state.copyWith(isExporting: true, statusMessage: null);
-    await Future.delayed(const Duration(milliseconds: 1000));
+    await Future.delayed(const Duration(milliseconds: 500));
     state = state.copyWith(
       isExporting: false,
-      statusMessage: 'Financial records exported to JSON & CSV format.',
+      statusMessage: 'Financial records ready for export.',
     );
   }
 
   Future<void> resetAllData() async {
     state = state.copyWith(isResetting: true, statusMessage: null);
-    await _repository.resetAllData();
-    await Future.delayed(const Duration(milliseconds: 800));
-    state = const SettingsState(
-      preferences: UserPreferencesEntity(),
-      isResetting: false,
-      statusMessage: 'All application data and preferences have been reset.',
-    );
+    try {
+      await _repository.resetAllData();
+      _ref.invalidate(expenseControllerProvider);
+      _ref.invalidate(budgetControllerProvider);
+      _ref.invalidate(savingsGoalControllerProvider);
+      _ref.invalidate(recurringControllerProvider);
+      _ref.invalidate(categoryControllerProvider);
+      _ref.invalidate(incomeControllerProvider);
+      _ref.read(syncStatusProvider.notifier).markSynced();
+
+      state = const SettingsState(
+        preferences: UserPreferencesEntity(),
+        isResetting: false,
+        statusMessage: 'All local and cloud financial data has been reset.',
+      );
+    } catch (e) {
+      state = state.copyWith(
+        isResetting: false,
+        statusMessage: 'Reset failed: $e',
+      );
+    }
   }
 }
 
 final settingsControllerProvider =
     StateNotifierProvider<SettingsController, SettingsState>((ref) {
   final repository = ref.watch(settingsRepositoryProvider);
-  return SettingsController(repository);
+  return SettingsController(repository, ref);
 });

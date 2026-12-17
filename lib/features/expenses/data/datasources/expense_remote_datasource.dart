@@ -84,11 +84,10 @@ class ExpenseRemoteDatasource {
         .collection('users')
         .doc(uid)
         .collection(canonicalCollection)
-        .orderBy('date', descending: true)
         .limit(limit)
         .get();
 
-    return snapshot.docs
+    final list = snapshot.docs
         .where((doc) => doc.data()['deleted'] != true)
         .map((doc) {
           final data = Map<String, dynamic>.from(doc.data());
@@ -97,6 +96,8 @@ class ExpenseRemoteDatasource {
           return ExpenseModel.fromJson(data);
         })
         .toList();
+    list.sort((a, b) => b.date.compareTo(a.date));
+    return list;
   }
 
   Stream<List<ExpenseModel>> watchExpenses(String userId, {int limit = 200}) {
@@ -110,11 +111,10 @@ class ExpenseRemoteDatasource {
         .collection('users')
         .doc(uid)
         .collection(canonicalCollection)
-        .orderBy('date', descending: true)
         .limit(limit)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs
+      final list = snapshot.docs
           .where((doc) => doc.data()['deleted'] != true)
           .map((doc) {
             final data = Map<String, dynamic>.from(doc.data());
@@ -123,6 +123,10 @@ class ExpenseRemoteDatasource {
             return ExpenseModel.fromJson(data);
           })
           .toList();
+      list.sort((a, b) => b.date.compareTo(a.date));
+      return list;
+    }).handleError((e) {
+      debugPrint('Firestore watchExpenses error: $e');
     });
   }
 

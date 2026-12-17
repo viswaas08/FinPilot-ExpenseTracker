@@ -1,19 +1,17 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:expense_tracker/core/design_system/finpilot_ui.dart';
 import 'package:expense_tracker/core/firebase/firebase_service.dart';
+import 'package:expense_tracker/core/storage/hive_service.dart';
 import 'package:expense_tracker/core/sync/firestore_collection_sync.dart';
 import 'package:expense_tracker/core/sync/sync_engine.dart';
 import 'package:expense_tracker/core/theme/app_colors.dart';
-import 'package:expense_tracker/features/auth/presentation/controllers/auth_controller.dart';
-import 'package:expense_tracker/core/presentation/widgets/titanium_transaction_tile.dart';
-import 'package:expense_tracker/core/design_system/quantum_tokens.dart';
-import 'package:expense_tracker/core/design_system/quantum_button.dart';
-import 'package:expense_tracker/core/design_system/quantum_dialog.dart';
-import 'package:expense_tracker/core/design_system/quantum_textfield.dart';
 import 'package:expense_tracker/core/utils/currency_formatter.dart';
-import 'package:expense_tracker/core/storage/hive_service.dart';
+import 'package:expense_tracker/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:expense_tracker/features/expenses/domain/entities/category_entity.dart';
+import 'package:expense_tracker/features/expenses/domain/entities/expense_entity.dart';
 import 'package:expense_tracker/features/expenses/presentation/controllers/expense_controller.dart';
 
 class IncomeEntity {
@@ -124,6 +122,21 @@ final incomeControllerProvider = StateNotifierProvider<IncomeNotifier, List<Inco
   );
 });
 
+class _AccountBalanceSummary {
+  final String accountType;
+  final String accountName;
+  double totalIncome = 0.0;
+  double totalExpense = 0.0;
+  int txCount = 0;
+
+  _AccountBalanceSummary({
+    required this.accountType,
+    required this.accountName,
+  });
+
+  double get balance => totalIncome - totalExpense;
+}
+
 class IncomeTrackerScreen extends ConsumerStatefulWidget {
   const IncomeTrackerScreen({super.key});
 
@@ -132,138 +145,262 @@ class IncomeTrackerScreen extends ConsumerStatefulWidget {
 }
 
 class _IncomeTrackerScreenState extends ConsumerState<IncomeTrackerScreen> {
+  static const Map<String, List<String>> _accountOptions = {
+    'Bank Account': ['HDFC Bank', 'SBI', 'ICICI Bank', 'Axis Bank', 'Kotak Bank'],
+    'E-Wallet': ['PhonePe', 'Google Pay', 'Paytm', 'Amazon Pay'],
+    'Cash': ['Physical Cash'],
+  };
+
+  List<_AccountBalanceSummary> _computeAccountBalances(List<ExpenseEntity> allExpenses) {
+    final Map<String, _AccountBalanceSummary> map = {};
+    for (final tx in allExpenses) {
+      final type = tx.accountType.trim().isNotEmpty ? tx.accountType.trim() : 'Bank Account';
+      final name = tx.accountSubType.trim().isNotEmpty
+          ? tx.accountSubType.trim()
+          : (type == 'Cash' ? 'Physical Cash' : 'Primary Account');
+      final key = '$type::$name';
+      final entry = map.putIfAbsent(
+        key,
+        () => _AccountBalanceSummary(accountType: type, accountName: name),
+      );
+      if (tx.isIncome) {
+        entry.totalIncome += tx.amount;
+      } else {
+        entry.totalExpense += tx.amount;
+      }
+      entry.txCount++;
+    }
+    final list = map.values.toList()
+      ..sort((a, b) => b.balance.compareTo(a.balance));
+    return list;
+  }
+
   void _showAddIncomeDialog() {
     final sourceController = TextEditingController();
     final amountController = TextEditingController();
+    final customAccountController = TextEditingController();
     String selectedCategory = 'Salary';
+    String selectedAccountType = 'Bank Account';
+    String selectedAccountName = 'HDFC Bank';
+    bool isCustomAccount = false;
 
-    final categories = ['Salary', 'Freelance', 'Investments', 'Passive Income', 'Bonus', 'Other'];
+    const categories = ['Salary', 'Freelance', 'Investments', 'Passive Income', 'Bonus', 'Other'];
 
-    QuantumDialog.show(
+    showDialog(
       context: context,
-      title: 'Add Income Source',
-      child: StatefulBuilder(
+      builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              QuantumTextField(
-                label: 'Income Source Name',
-                hintText: 'e.g. Monthly Salary, Upwork Client',
-                controller: sourceController,
-                prefixIcon: Icons.work_outline_rounded,
-              ),
-              const SizedBox(height: 14),
-              QuantumTextField(
-                label: 'Income Amount (₹)',
-                hintText: '50000.00',
-                controller: amountController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                prefixIcon: Icons.account_balance_wallet_outlined,
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'Category',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: QuantumColors.secondaryText),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children: categories.map((cat) {
-                  final isSelected = selectedCategory == cat;
-                  return ChoiceChip(
-                    label: Text(cat),
-                    selected: isSelected,
-                    onSelected: (val) {
-                      if (val) setDialogState(() => selectedCategory = cat);
-                    },
-                    selectedColor: AppColors.success.withValues(alpha: 0.2),
-                    backgroundColor: isDark ? const Color(0xFF0F172A) : AppColors.lightSurfaceVariant,
-                    labelStyle: TextStyle(
-                      color: isSelected ? AppColors.success : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      decoration: TextDecoration.none,
+          final fp = context.fpColors;
+          final options = _accountOptions[selectedAccountType] ?? const ['Physical Cash'];
+
+          return Dialog(
+            backgroundColor: fp.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(FinPilotSpacing.radiusXl),
+              side: BorderSide(color: fp.border),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: SingleChildScrollView(
+                padding: FinPilotSpacing.cardPadding,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Add Income', style: FinPilotTypography.heading3(fp.textPrimary)),
+                    FinPilotSpacing.gap16,
+                    FinPilotTextField(
+                      label: 'Income Source',
+                      hintText: 'e.g. Monthly Salary, Freelance Client',
+                      controller: sourceController,
+                      prefixIcon: Icons.work_outline_rounded,
                     ),
-                    side: BorderSide(
-                      color: isSelected ? AppColors.success : (isDark ? const Color(0xFF334155) : AppColors.lightBorder),
+                    FinPilotSpacing.gap12,
+                    FinPilotTextField(
+                      label: 'Amount (${CurrencyFormatter.defaultSymbol})',
+                      hintText: '50000',
+                      controller: amountController,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      prefixIcon: Icons.account_balance_wallet_outlined,
                     ),
-                  );
-                }).toList(),
+                    FinPilotSpacing.gap16,
+                    Text('Category', style: FinPilotTypography.label(fp.textSecondary)),
+                    FinPilotSpacing.gap8,
+                    Wrap(
+                      spacing: FinPilotSpacing.s8,
+                      runSpacing: FinPilotSpacing.s8,
+                      children: categories.map((cat) {
+                        final isSelected = selectedCategory == cat;
+                        return ChoiceChip(
+                          label: Text(cat),
+                          selected: isSelected,
+                          onSelected: (val) {
+                            if (val) setDialogState(() => selectedCategory = cat);
+                          },
+                          selectedColor: fp.income.withValues(alpha: 0.16),
+                          backgroundColor: fp.secondaryBackground,
+                          labelStyle: FinPilotTypography.caption(
+                            isSelected ? fp.income : fp.textPrimary,
+                          ).copyWith(fontWeight: FontWeight.w700),
+                          side: BorderSide(color: isSelected ? fp.income : fp.border),
+                          showCheckmark: false,
+                        );
+                      }).toList(),
+                    ),
+                    FinPilotSpacing.gap16,
+                    Text('Deposit To Account', style: FinPilotTypography.label(fp.textSecondary)),
+                    FinPilotSpacing.gap8,
+                    Wrap(
+                      spacing: FinPilotSpacing.s8,
+                      runSpacing: FinPilotSpacing.s8,
+                      children: _accountOptions.keys.map((type) {
+                        final isSelected = selectedAccountType == type;
+                        return ChoiceChip(
+                          label: Text(type == 'Bank Account' ? 'Bank' : (type == 'E-Wallet' ? 'Wallet' : 'Cash')),
+                          selected: isSelected,
+                          onSelected: (val) {
+                            if (val) {
+                              setDialogState(() {
+                                selectedAccountType = type;
+                                isCustomAccount = false;
+                                selectedAccountName = (_accountOptions[type] ?? ['Physical Cash']).first;
+                              });
+                            }
+                          },
+                          selectedColor: fp.primary.withValues(alpha: 0.16),
+                          backgroundColor: fp.secondaryBackground,
+                          labelStyle: FinPilotTypography.caption(
+                            isSelected ? fp.primary : fp.textPrimary,
+                          ).copyWith(fontWeight: FontWeight.w700),
+                          side: BorderSide(color: isSelected ? fp.primary : fp.border),
+                          showCheckmark: false,
+                        );
+                      }).toList(),
+                    ),
+                    if (selectedAccountType != 'Cash') ...[
+                      FinPilotSpacing.gap12,
+                      Wrap(
+                        spacing: FinPilotSpacing.s8,
+                        runSpacing: FinPilotSpacing.s8,
+                        children: [...options, '+ Custom'].map((acc) {
+                          final isCustomOpt = acc == '+ Custom';
+                          final isSelected = isCustomOpt
+                              ? isCustomAccount
+                              : (!isCustomAccount && selectedAccountName == acc);
+                          return ChoiceChip(
+                            label: Text(acc),
+                            selected: isSelected,
+                            onSelected: (_) {
+                              setDialogState(() {
+                                if (isCustomOpt) {
+                                  isCustomAccount = true;
+                                } else {
+                                  isCustomAccount = false;
+                                  selectedAccountName = acc;
+                                }
+                              });
+                            },
+                            selectedColor: fp.primary.withValues(alpha: 0.16),
+                            backgroundColor: fp.secondaryBackground,
+                            labelStyle: FinPilotTypography.caption(
+                              isSelected ? fp.primary : fp.textPrimary,
+                            ).copyWith(fontWeight: FontWeight.w600),
+                            side: BorderSide(color: isSelected ? fp.primary : fp.border),
+                            showCheckmark: false,
+                          );
+                        }).toList(),
+                      ),
+                      if (isCustomAccount) ...[
+                        FinPilotSpacing.gap12,
+                        FinPilotTextField(
+                          label: 'Custom Account Name',
+                          hintText: 'e.g. Standard Chartered',
+                          controller: customAccountController,
+                        ),
+                      ],
+                    ],
+                    FinPilotSpacing.gap24,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        FinPilotButton(
+                          label: 'Cancel',
+                          variant: FinPilotButtonVariant.ghost,
+                          onPressed: () => Navigator.of(dialogContext).pop(),
+                        ),
+                        FinPilotSpacing.gap8,
+                        FinPilotButton(
+                          label: 'Add Income',
+                          icon: Icons.check_rounded,
+                          onPressed: () {
+                            final name = sourceController.text.trim();
+                            final amt = double.tryParse(amountController.text.trim().replaceAll(',', ''));
+                            final finalAccount = isCustomAccount
+                                ? (customAccountController.text.trim().isNotEmpty
+                                    ? customAccountController.text.trim()
+                                    : 'Custom Account')
+                                : selectedAccountName;
+
+                            if (name.isNotEmpty && amt != null && amt > 0) {
+                              ref.read(expenseControllerProvider.notifier).addExpense(
+                                    title: name,
+                                    amount: amt,
+                                    date: DateTime.now(),
+                                    category: CategoryEntity(
+                                      id: selectedCategory.toLowerCase().replaceAll(' ', '_'),
+                                      name: selectedCategory,
+                                      icon: Icons.account_balance_wallet_rounded,
+                                      color: AppColors.income,
+                                    ),
+                                    isIncome: true,
+                                    paymentMethod: finalAccount,
+                                    accountType: selectedAccountType,
+                                    accountSubType: finalAccount,
+                                  );
+                              Navigator.of(dialogContext).pop();
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ],
+            ),
           );
         },
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel', style: TextStyle(color: QuantumColors.mutedText)),
-        ),
-        QuantumButton(
-          label: 'Add Income',
-          height: 42,
-          backgroundColor: QuantumColors.green,
-          onPressed: () {
-            final name = sourceController.text.trim();
-            final amt = double.tryParse(amountController.text.trim());
-            if (name.isNotEmpty && amt != null && amt > 0) {
-              ref.read(expenseControllerProvider.notifier).addExpense(
-                    title: name,
-                    amount: amt,
-                    date: DateTime.now(),
-                    category: CategoryEntity(
-                      id: selectedCategory.toLowerCase().replaceAll(' ', '_'),
-                      name: selectedCategory,
-                      icon: Icons.account_balance_wallet_rounded,
-                      color: AppColors.income,
-                    ),
-                    isIncome: true,
-                  );
-              Navigator.of(context).pop();
-            }
-          },
-        ),
-      ],
     );
+  }
+
+  IconData _accountIcon(String accountType) {
+    if (accountType == 'Bank Account') return Icons.account_balance_rounded;
+    if (accountType == 'E-Wallet') return Icons.account_balance_wallet_rounded;
+    return Icons.payments_rounded;
   }
 
   @override
   Widget build(BuildContext context) {
+    final fp = context.fpColors;
     final expenseState = ref.watch(expenseControllerProvider);
-    final incomeList = expenseState.expenses.where((e) => e.isIncome).toList();
+    final allExpenses = expenseState.expenses;
+    final incomeList = allExpenses.where((e) => e.isIncome).toList();
     final totalIncome = incomeList.fold<double>(0.0, (sum, item) => sum + item.amount);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final subTextColor = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-
+    final totalExpense = allExpenses.where((e) => !e.isIncome).fold<double>(0.0, (s, e) => s + e.amount);
+    final netBalance = totalIncome - totalExpense;
+    final accountBalances = _computeAccountBalances(allExpenses);
     final canPop = Navigator.of(context).canPop();
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      backgroundColor: fp.background,
       appBar: canPop
-          ? AppBar(
-              backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
-              elevation: 0,
-              scrolledUnderElevation: 0,
-              leading: IconButton(
-                icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: textColor),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-              title: Text(
-                'Income Stream Tracker',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: textColor, decoration: TextDecoration.none),
-              ),
+          ? FinPilotAppBar(
+              title: 'Income & Accounts',
               actions: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: IconButton(
-                    icon: const Icon(Icons.add_rounded, color: AppColors.success, size: 24),
-                    onPressed: _showAddIncomeDialog,
-                    tooltip: 'Add Income',
-                  ),
+                IconButton(
+                  tooltip: 'Add Income',
+                  icon: Icon(Icons.add_rounded, color: fp.primary),
+                  onPressed: _showAddIncomeDialog,
                 ),
               ],
             )
@@ -271,151 +408,215 @@ class _IncomeTrackerScreenState extends ConsumerState<IncomeTrackerScreen> {
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.all(20.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (!canPop)
-                Row(
+          child: ResponsiveContainer(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: FinPilotSpacing.s16,
+                  runSpacing: FinPilotSpacing.s12,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Expanded(
-                      child: Text(
-                        'Income Stream Tracker',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: textColor,
-                          decoration: TextDecoration.none,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Income & Accounts', style: FinPilotTypography.heading2(fp.textPrimary)),
+                        FinPilotSpacing.gap4,
+                        Text(
+                          'Individual account balances and recorded income streams.',
+                          style: FinPilotTypography.bodySmall(fp.textSecondary),
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    ElevatedButton.icon(
+                    FinPilotButton(
+                      label: 'Add Income',
+                      icon: Icons.add_rounded,
                       onPressed: _showAddIncomeDialog,
-                      icon: const Icon(Icons.add_rounded, size: 16, color: Colors.white),
-                      label: const Text(
-                        'Add Income',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Colors.white, decoration: TextDecoration.none),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.success,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        elevation: 0,
-                      ),
                     ),
                   ],
                 ),
-              if (!canPop) const SizedBox(height: 16),
+                FinPilotSpacing.gap20,
 
-              // Hero Summary Card
-              Container(
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: AppColors.success.withValues(alpha: 0.3), width: 1),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.04),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'TOTAL MONTHLY INCOME',
-                      style: TextStyle(color: subTextColor, fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.8, decoration: TextDecoration.none),
-                    ),
-                    const SizedBox(height: 6),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        CurrencyFormatter.format(totalIncome),
-                        style: const TextStyle(color: AppColors.success, fontSize: 32, fontWeight: FontWeight.w900, decoration: TextDecoration.none),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Tracked across ${incomeList.length} active income source(s).',
-                      style: TextStyle(color: subTextColor, fontSize: 12, decoration: TextDecoration.none),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              Text(
-                'Income Sources',
-                style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w800, decoration: TextDecoration.none),
-              ),
-              const SizedBox(height: 14),
-
-              if (incomeList.isEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : AppColors.lightBorder),
-                  ),
-                  child: Column(
+                // Total Income & Net Available Summary
+                FinPilotCard(
+                  borderColor: fp.income.withValues(alpha: 0.35),
+                  child: Wrap(
+                    spacing: FinPilotSpacing.s24,
+                    runSpacing: FinPilotSpacing.s16,
+                    alignment: WrapAlignment.spaceBetween,
                     children: [
-                      Icon(Icons.account_balance_wallet_outlined, size: 40, color: subTextColor.withValues(alpha: 0.5)),
-                      const SizedBox(height: 12),
-                      Text(
-                        'No income streams recorded yet.',
-                        style: TextStyle(color: textColor, fontSize: 14, fontWeight: FontWeight.w600, decoration: TextDecoration.none),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'TOTAL INCOME',
+                            style: FinPilotTypography.caption(fp.textSecondary).copyWith(
+                              letterSpacing: 0.8,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          FinPilotSpacing.gap4,
+                          FinancialAmountText(
+                            amount: totalIncome,
+                            fontSize: 30,
+                            color: fp.income,
+                          ),
+                          FinPilotSpacing.gap4,
+                          Text(
+                            'Across ${incomeList.length} income entry(ies)',
+                            style: FinPilotTypography.caption(fp.textSecondary),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Tap "Add Income" above to record your salary, freelance earnings, or investments.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: subTextColor, fontSize: 12, decoration: TextDecoration.none),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'NET AVAILABLE ACROSS ACCOUNTS',
+                            style: FinPilotTypography.caption(fp.textSecondary).copyWith(
+                              letterSpacing: 0.8,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          FinPilotSpacing.gap4,
+                          FinancialAmountText(
+                            amount: netBalance,
+                            fontSize: 26,
+                            color: netBalance >= 0 ? fp.textPrimary : fp.error,
+                          ),
+                          FinPilotSpacing.gap4,
+                          Text(
+                            '${accountBalances.length} active account(s)',
+                            style: FinPilotTypography.caption(fp.textSecondary),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                )
-              else
-                ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: incomeList.length,
-                  itemBuilder: (context, index) {
-                    final item = incomeList[index];
-                    return Dismissible(
-                      key: Key(item.id),
-                      direction: DismissDirection.endToStart,
-                      onDismissed: (_) => ref.read(expenseControllerProvider.notifier).deleteExpense(item.id),
-                      background: Container(
-                        alignment: Alignment.centerRight,
-                        padding: const EdgeInsets.only(right: 20),
-                        decoration: BoxDecoration(
-                          color: AppColors.error.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
-                      ),
-                      child: TitaniumTransactionTile(
-                        title: item.title,
-                        category: item.category.name,
-                        dateText: '${item.date.day}/${item.date.month}/${item.date.year}',
-                        amount: item.amount,
-                        isIncome: true,
-                        icon: Icons.arrow_downward_rounded,
-                        iconColor: AppColors.success,
-                      ),
-                    );
-                  },
                 ),
-              const SizedBox(height: 80),
-            ],
+                FinPilotSpacing.gap24,
+
+                // Individual Account Balances Section
+                Text('Account Balances', style: FinPilotTypography.heading3(fp.textPrimary)),
+                FinPilotSpacing.gap12,
+                if (accountBalances.isEmpty)
+                  FinPilotEmptyState(
+                    icon: Icons.account_balance_outlined,
+                    title: 'No account activity yet',
+                    message: 'Add income or an expense to see live balances per bank, wallet, or cash account.',
+                    actionLabel: 'Add Income',
+                    onAction: _showAddIncomeDialog,
+                  )
+                else
+                  ResponsiveGrid(
+                    mobileColumns: 1,
+                    tabletColumns: 2,
+                    desktopColumns: 3,
+                    children: accountBalances.map((acc) {
+                      final isPositive = acc.balance >= 0;
+                      return FinPilotCard(
+                        padding: FinPilotSpacing.compactCardPadding,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(FinPilotSpacing.s8),
+                                  decoration: BoxDecoration(
+                                    color: fp.primary.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(FinPilotSpacing.radiusSm),
+                                  ),
+                                  child: Icon(
+                                    _accountIcon(acc.accountType),
+                                    size: 18,
+                                    color: fp.primary,
+                                  ),
+                                ),
+                                FinPilotSpacing.gap12,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        acc.accountName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: FinPilotTypography.title(fp.textPrimary).copyWith(fontSize: 15),
+                                      ),
+                                      Text(
+                                        '${acc.accountType} • ${acc.txCount} tx',
+                                        style: FinPilotTypography.caption(fp.textSecondary),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            FinPilotSpacing.gap12,
+                            Text(
+                              'Available Balance',
+                              style: FinPilotTypography.caption(fp.textSecondary),
+                            ),
+                            FinPilotSpacing.gap4,
+                            FinancialAmountText(
+                              amount: acc.balance,
+                              fontSize: 22,
+                              color: isPositive ? fp.textPrimary : fp.error,
+                            ),
+                            FinPilotSpacing.gap12,
+                            Divider(color: fp.border, height: 1),
+                            FinPilotSpacing.gap8,
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'In: ${CurrencyFormatter.format(acc.totalIncome)}',
+                                  style: FinPilotTypography.caption(fp.income),
+                                ),
+                                Text(
+                                  'Out: ${CurrencyFormatter.format(acc.totalExpense)}',
+                                  style: FinPilotTypography.caption(fp.expense),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                FinPilotSpacing.gap24,
+
+                // Income Sources List
+                Text('Income Sources', style: FinPilotTypography.heading3(fp.textPrimary)),
+                FinPilotSpacing.gap12,
+                if (incomeList.isEmpty)
+                  FinPilotEmptyState(
+                    icon: Icons.account_balance_wallet_outlined,
+                    title: 'No income streams recorded yet',
+                    message: 'Tap "Add Income" above to record your salary, freelance earnings, or investments.',
+                    actionLabel: 'Add Income',
+                    onAction: _showAddIncomeDialog,
+                  )
+                else
+                  Column(
+                    children: [
+                      for (int i = 0; i < incomeList.length; i++) ...[
+                        IncomeTransactionTile(
+                          title: incomeList[i].title,
+                          sourceName: '${incomeList[i].category.name} • ${incomeList[i].accountSubType}',
+                          date: incomeList[i].date,
+                          amount: incomeList[i].amount,
+                          onTap: () => context.push('/expense-detail/${incomeList[i].id}'),
+                        ),
+                        if (i < incomeList.length - 1) FinPilotSpacing.gap8,
+                      ],
+                    ],
+                  ),
+                FinPilotSpacing.gap40,
+              ],
+            ),
           ),
         ),
       ),

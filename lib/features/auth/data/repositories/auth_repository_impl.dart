@@ -69,15 +69,19 @@ class AuthRepositoryImpl implements AuthRepository {
     _rememberMe = savedRemember ?? true;
 
     if (session != null && _rememberMe) {
-      _cachedUser = UserModel.fromJson(session);
-      _authStateController.add(_cachedUser);
+      final cached = UserModel.fromJson(session);
+      // Only restore cached session immediately if it's not a stale email-derived ID when Firebase is active
+      if (!_firebaseService.isInitialized || !cached.id.startsWith('user_')) {
+        _cachedUser = cached;
+        _authStateController.add(_cachedUser);
+      }
     } else {
       _authStateController.add(null);
     }
 
     if (_firebaseService.isInitialized) {
       fb.FirebaseAuth.instance.authStateChanges().listen((fbUser) {
-        if (fbUser != null && _rememberMe) {
+        if (fbUser != null) {
           final email = fbUser.email ?? 'viswaas08@gmail.com';
           final resolvedName = _formatDisplayName(fbUser.displayName, email);
           final stableId = _deriveStableUserId(email, fbUser.uid);
@@ -89,9 +93,11 @@ class AuthRepositoryImpl implements AuthRepository {
             createdAt: DateTime.now(),
           );
           _cachedUser = user;
-          final json = UserModel.fromEntity(user).toJson();
-          json['rememberMe'] = _rememberMe;
-          _hiveService.saveUserSession(json);
+          if (_rememberMe) {
+            final json = UserModel.fromEntity(user).toJson();
+            json['rememberMe'] = _rememberMe;
+            _hiveService.saveUserSession(json);
+          }
           _authStateController.add(user);
         }
       });

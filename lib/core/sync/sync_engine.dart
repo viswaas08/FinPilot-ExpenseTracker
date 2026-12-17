@@ -21,6 +21,7 @@ class SyncEngine {
   final _uuid = const Uuid();
   final _random = Random();
   Timer? _retryTimer;
+  StreamSubscription<User?>? _authSub;
   bool _isFlushing = false;
 
   SyncEngine({
@@ -29,7 +30,17 @@ class SyncEngine {
     required SyncStatusNotifier statusNotifier,
   })  : _firebaseService = firebaseService,
         _outbox = outbox,
-        _statusNotifier = statusNotifier;
+        _statusNotifier = statusNotifier {
+    if (_firebaseService.isInitialized) {
+      _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
+        if (user != null) {
+          flushOutbox();
+        } else {
+          _statusNotifier.markOffline();
+        }
+      });
+    }
+  }
 
   String? get currentFirebaseUid {
     if (!_firebaseService.isInitialized) return null;
@@ -265,6 +276,7 @@ class SyncEngine {
 
   void dispose() {
     _retryTimer?.cancel();
+    _authSub?.cancel();
   }
 }
 
