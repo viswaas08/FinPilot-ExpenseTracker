@@ -1,12 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:expense_tracker/core/design_system/quantum_tokens.dart';
-import 'package:expense_tracker/core/design_system/quantum_glass_card.dart';
-import 'package:expense_tracker/core/design_system/quantum_button.dart';
-import 'package:expense_tracker/core/design_system/quantum_dialog.dart';
-import 'package:expense_tracker/core/design_system/quantum_textfield.dart';
-import 'package:expense_tracker/core/presentation/widgets/ocean_mesh_background.dart';
+import 'package:expense_tracker/core/design_system/finpilot_ui.dart';
 import 'package:expense_tracker/core/utils/currency_formatter.dart';
+import 'package:expense_tracker/core/utils/date_formatter.dart';
 import 'package:expense_tracker/features/savings_goals/presentation/controllers/savings_goal_controller.dart';
 import 'package:expense_tracker/features/savings_goals/presentation/screens/savings_goal_form_screen.dart';
 
@@ -24,338 +20,373 @@ class _SavingsGoalDetailScreenState extends ConsumerState<SavingsGoalDetailScree
     final amountController = TextEditingController();
     final noteController = TextEditingController();
 
-    QuantumDialog.show(
+    showDialog(
       context: context,
-      title: 'Add Savings Deposit',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Goal: $goalName',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: QuantumColors.cyan),
+      builder: (dialogContext) {
+        final fp = dialogContext.fpColors;
+        return Dialog(
+          backgroundColor: fp.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(FinPilotSpacing.radiusXl),
+            side: BorderSide(color: fp.border),
           ),
-          const SizedBox(height: 14),
-          QuantumTextField(
-            label: 'Deposit Amount (₹)',
-            hintText: '1000.00',
-            controller: amountController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            prefixIcon: Icons.attach_money_rounded,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Padding(
+              padding: FinPilotSpacing.cardPadding,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Add Savings Deposit', style: FinPilotTypography.heading3(fp.textPrimary)),
+                  FinPilotSpacing.gap4,
+                  Text('Goal: $goalName', style: FinPilotTypography.label(fp.primary)),
+                  FinPilotSpacing.gap16,
+                  FinPilotTextField(
+                    label: 'Deposit Amount (${CurrencyFormatter.defaultSymbol})',
+                    hintText: '1000',
+                    controller: amountController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    prefixIcon: Icons.savings_outlined,
+                  ),
+                  FinPilotSpacing.gap12,
+                  FinPilotTextField(
+                    label: 'Note (Optional)',
+                    hintText: 'e.g. Monthly salary contribution',
+                    controller: noteController,
+                    prefixIcon: Icons.edit_note_rounded,
+                  ),
+                  FinPilotSpacing.gap24,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      FinPilotButton(
+                        label: 'Cancel',
+                        variant: FinPilotButtonVariant.ghost,
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                      ),
+                      FinPilotSpacing.gap8,
+                      FinPilotButton(
+                        label: 'Deposit',
+                        icon: Icons.check_rounded,
+                        onPressed: () async {
+                          final amt = double.tryParse(amountController.text.trim().replaceAll(',', ''));
+                          if (amt != null && amt > 0) {
+                            await ref.read(savingsGoalControllerProvider.notifier).addContribution(
+                                  goalId: widget.goalId,
+                                  amount: amt,
+                                  note: noteController.text.trim().isNotEmpty
+                                      ? noteController.text.trim()
+                                      : null,
+                                );
+                            if (dialogContext.mounted) {
+                              Navigator.of(dialogContext).pop();
+                            }
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(height: 12),
-          QuantumTextField(
-            label: 'Note (Optional)',
-            hintText: 'e.g. Monthly salary contribution',
-            controller: noteController,
-            prefixIcon: Icons.edit_note_rounded,
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel', style: TextStyle(color: QuantumColors.mutedText)),
-        ),
-        QuantumButton(
-          label: 'Deposit',
-          height: 42,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          onPressed: () {
-            final amt = double.tryParse(amountController.text.trim());
-            if (amt != null && amt > 0) {
-              ref.read(savingsGoalControllerProvider.notifier).addContribution(
-                    goalId: widget.goalId,
-                    amount: amt,
-                    note: noteController.text.trim().isNotEmpty
-                        ? noteController.text.trim()
-                        : null,
-                  );
-              Navigator.of(context).pop();
-            }
-          },
-        ),
-      ],
+        );
+      },
     );
   }
 
-  void _confirmDelete() {
-    QuantumDialog.show(
-      context: context,
+  Future<void> _confirmDelete() async {
+    final confirmed = await FinPilotDialog.show(
+      context,
       title: 'Delete Goal?',
-      child: const Text(
-        'Are you sure you want to delete this savings goal? This action cannot be undone.',
-        style: QuantumTypography.bodyLarge,
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel', style: TextStyle(color: QuantumColors.mutedText)),
-        ),
-        QuantumButton(
-          label: 'Delete Goal',
-          height: 42,
-          backgroundColor: QuantumColors.red,
-          onPressed: () async {
-            final nav = Navigator.of(context);
-            await ref.read(savingsGoalControllerProvider.notifier).deleteGoal(widget.goalId);
-            if (mounted) {
-              nav.pop();
-              nav.pop();
-            }
-          },
-        ),
-      ],
+      message: 'Are you sure you want to delete this savings goal? This action cannot be undone.',
+      confirmLabel: 'Delete Goal',
+      cancelLabel: 'Cancel',
+      isDanger: true,
     );
+
+    if (confirmed == true && mounted) {
+      await ref.read(savingsGoalControllerProvider.notifier).deleteGoal(widget.goalId);
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final fp = context.fpColors;
     final state = ref.watch(savingsGoalControllerProvider);
     final goalIndex = state.goals.indexWhere((g) => g.id == widget.goalId);
 
     if (goalIndex == -1) {
-      return OceanMeshBackground(
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(backgroundColor: Colors.transparent),
-          body: const Center(child: Text('Goal not found.')),
+      return Scaffold(
+        backgroundColor: fp.background,
+        appBar: FinPilotAppBar(
+          title: 'Savings Goal',
+          leading: IconButton(
+            icon: Icon(Icons.arrow_back_rounded, color: fp.textPrimary),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: FinPilotEmptyState(
+              icon: Icons.savings_outlined,
+              title: 'Goal not found',
+              message: 'This savings goal may have been deleted.',
+            ),
+          ),
         ),
       );
     }
 
     final goal = state.goals[goalIndex];
     final pct = goal.percentageSaved;
+    final accent = goal.isCompleted ? fp.success : goal.color;
 
-    return OceanMeshBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          title: Text(
-            goal.name,
-            style: QuantumTypography.titleLarge,
-          ),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.edit_outlined, color: QuantumColors.primaryAccent),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (context) => SavingsGoalFormScreen(existingGoal: goal),
-                  ),
-                );
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.delete_outline_rounded, color: QuantumColors.red),
-              onPressed: _confirmDelete,
-            ),
-          ],
+    return Scaffold(
+      backgroundColor: fp.background,
+      appBar: FinPilotAppBar(
+        title: goal.name,
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: Icon(Icons.arrow_back_rounded, color: fp.textPrimary),
+          onPressed: () => Navigator.of(context).pop(),
         ),
-        body: SingleChildScrollView(
+        actions: [
+          IconButton(
+            tooltip: 'Edit Goal',
+            icon: Icon(Icons.edit_outlined, color: fp.primary),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => SavingsGoalFormScreen(existingGoal: goal),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'Delete Goal',
+            icon: Icon(Icons.delete_outline_rounded, color: fp.error),
+            onPressed: _confirmDelete,
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.all(20.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Hero Progress Card
-              QuantumGlassCard(
-                material: QuantumGlassMaterial.xl,
-                borderColor: goal.color.withValues(alpha: 0.4),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: goal.color.withValues(alpha: 0.18),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: goal.color.withValues(alpha: 0.5)),
-                          ),
-                          child: Icon(goal.icon, color: goal.color, size: 36),
+          child: ResponsiveContainer(
+            maxWidth: 820,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Hero Progress Card
+                FinPilotCard(
+                  borderColor: accent.withValues(alpha: 0.4),
+                  child: Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(FinPilotSpacing.s16),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.14),
+                          shape: BoxShape.circle,
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      CurrencyFormatter.format(goal.savedAmount),
-                      style: TextStyle(
-                        fontSize: 34,
-                        fontWeight: FontWeight.w900,
-                        color: goal.color,
-                        letterSpacing: -0.5,
+                        child: Icon(goal.icon, color: accent, size: 32),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Target: ${CurrencyFormatter.format(goal.targetAmount)}',
-                      style: QuantumTypography.bodyLarge,
-                    ),
-                    const SizedBox(height: 20),
-
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: (pct / 100.0).clamp(0.0, 1.0),
-                        minHeight: 12,
-                        backgroundColor: Colors.white.withValues(alpha: 0.08),
-                        valueColor: AlwaysStoppedAnimation<Color>(goal.color),
+                      FinPilotSpacing.gap12,
+                      FinancialAmountText(
+                        amount: goal.savedAmount,
+                        fontSize: 32,
+                        color: accent,
                       ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Metrics Grid
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _buildMetricTile('Percentage Saved', '${pct.toStringAsFixed(1)}%', goal.color),
-                        _buildMetricTile('Remaining', CurrencyFormatter.format(goal.remainingAmount), QuantumColors.primaryText),
-                        _buildMetricTile('Days Left', '${goal.daysLeft} days', QuantumColors.primaryText),
-                      ],
-                    ),
-                  ],
+                      FinPilotSpacing.gap4,
+                      Text(
+                        'Target: ${CurrencyFormatter.format(goal.targetAmount)}',
+                        style: FinPilotTypography.bodySmall(fp.textSecondary),
+                      ),
+                      FinPilotSpacing.gap20,
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(FinPilotSpacing.radiusPill),
+                        child: LinearProgressIndicator(
+                          value: (pct / 100.0).clamp(0.0, 1.0),
+                          minHeight: 10,
+                          backgroundColor: fp.secondaryBackground,
+                          valueColor: AlwaysStoppedAnimation<Color>(accent),
+                        ),
+                      ),
+                      FinPilotSpacing.gap20,
+                      Wrap(
+                        spacing: FinPilotSpacing.s24,
+                        runSpacing: FinPilotSpacing.s12,
+                        alignment: WrapAlignment.spaceAround,
+                        children: [
+                          _MetricTile(
+                            label: 'Completed',
+                            value: '${pct.toStringAsFixed(1)}%',
+                            color: accent,
+                          ),
+                          _MetricTile(
+                            label: 'Remaining',
+                            value: CurrencyFormatter.format(goal.remainingAmount),
+                            color: fp.textPrimary,
+                          ),
+                          _MetricTile(
+                            label: 'Days Left',
+                            value: '${goal.daysLeft} days',
+                            color: fp.textPrimary,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
+                FinPilotSpacing.gap16,
 
-              // Status & Recommendation Card
-              QuantumGlassCard(
-                material: QuantumGlassMaterial.sm,
-                child: Row(
+                // Pace & Status Card
+                FinPilotCard(
+                  padding: FinPilotSpacing.compactCardPadding,
+                  child: Row(
+                    children: [
+                      Icon(
+                        goal.isOnTrack ? Icons.trending_up_rounded : Icons.info_outline_rounded,
+                        color: goal.isOnTrack ? fp.success : fp.warning,
+                        size: 24,
+                      ),
+                      FinPilotSpacing.gap12,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              goal.isCompleted
+                                  ? 'Goal Completed!'
+                                  : (goal.isOnTrack ? 'On Track to Reach Goal' : 'Needs Action'),
+                              style: FinPilotTypography.title(fp.textPrimary).copyWith(fontSize: 15),
+                            ),
+                            FinPilotSpacing.gap4,
+                            Text(
+                              goal.dailySavingsNeeded > 0
+                                  ? 'Save ${CurrencyFormatter.format(goal.dailySavingsNeeded)}/day to reach target by ${DateFormatter.formatShort(goal.targetDate)}'
+                                  : 'You have reached your savings target.',
+                              style: FinPilotTypography.caption(fp.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                FinPilotSpacing.gap24,
+
+                // Deposit History Header
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Icon(
-                      goal.isOnTrack ? Icons.trending_up_rounded : Icons.info_outline_rounded,
-                      color: goal.isOnTrack ? QuantumColors.green : QuantumColors.orange,
-                      size: 28,
+                    Text(
+                      'Deposit History (${goal.contributions.length})',
+                      style: FinPilotTypography.heading3(fp.textPrimary),
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            goal.isOnTrack ? 'On Track to Reach Goal' : 'Needs Action',
-                            style: QuantumTypography.titleMedium,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            goal.dailySavingsNeeded > 0
-                                ? 'Save ₹${goal.dailySavingsNeeded.toStringAsFixed(0)}/day to achieve target by ${goal.targetDate.day}/${goal.targetDate.month}/${goal.targetDate.year}'
-                                : 'Goal completed!',
-                            style: QuantumTypography.caption,
-                          ),
-                        ],
-                      ),
+                    FinPilotButton(
+                      label: 'Add Deposit',
+                      icon: Icons.add_rounded,
+                      onPressed: () => _showDepositDialog(goal.name),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 24),
+                FinPilotSpacing.gap12,
 
-              // Contribution History Section Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Deposit History (${goal.contributions.length})',
-                    style: QuantumTypography.titleLarge,
-                  ),
-                  QuantumButton(
-                    label: 'Add Deposit',
-                    icon: Icons.add_rounded,
-                    height: 38,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    backgroundColor: goal.color,
-                    onPressed: () => _showDepositDialog(goal.name),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              if (goal.contributions.isEmpty)
-                const QuantumGlassCard(
-                  material: QuantumGlassMaterial.sm,
-                  child: Center(
-                    child: Text(
-                      'No deposits recorded yet. Tap "Add Deposit" to start savings!',
-                      style: QuantumTypography.bodyMedium,
-                    ),
-                  ),
-                )
-              else
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: goal.contributions.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final c = goal.contributions[index];
-                    return QuantumGlassCard(
-                      material: QuantumGlassMaterial.xs,
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: QuantumColors.green.withValues(alpha: 0.15),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.arrow_upward_rounded, color: QuantumColors.green, size: 18),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  CurrencyFormatter.format(c.amount),
-                                  style: QuantumTypography.titleMedium,
+                if (goal.contributions.isEmpty)
+                  FinPilotEmptyState(
+                    icon: Icons.history_rounded,
+                    title: 'No deposits recorded yet',
+                    message: 'Tap "Add Deposit" above to log your first contribution.',
+                    actionLabel: 'Add Deposit',
+                    onAction: () => _showDepositDialog(goal.name),
+                  )
+                else
+                  Column(
+                    children: [
+                      for (int i = 0; i < goal.contributions.length; i++) ...[
+                        FinPilotCard(
+                          padding: FinPilotSpacing.compactCardPadding,
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(FinPilotSpacing.s8),
+                                decoration: BoxDecoration(
+                                  color: fp.income.withValues(alpha: 0.14),
+                                  shape: BoxShape.circle,
                                 ),
-                                if (c.note != null && c.note!.isNotEmpty) ...[
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    c.note!,
-                                    style: QuantumTypography.caption,
-                                  ),
-                                ],
-                              ],
-                            ),
+                                child: Icon(Icons.arrow_downward_rounded, color: fp.income, size: 18),
+                              ),
+                              FinPilotSpacing.gap12,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    FinancialAmountText(
+                                      amount: goal.contributions[i].amount,
+                                      prefix: '+',
+                                      fontSize: 16,
+                                      color: fp.income,
+                                    ),
+                                    if (goal.contributions[i].note != null &&
+                                        goal.contributions[i].note!.isNotEmpty) ...[
+                                      FinPilotSpacing.gap4,
+                                      Text(
+                                        goal.contributions[i].note!,
+                                        style: FinPilotTypography.caption(fp.textSecondary),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                DateFormatter.formatShort(goal.contributions[i].date),
+                                style: FinPilotTypography.caption(fp.textSecondary),
+                              ),
+                            ],
                           ),
-                          Text(
-                            '${c.date.day}/${c.date.month}/${c.date.year}',
-                            style: QuantumTypography.caption,
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              const SizedBox(height: 60),
-            ],
+                        ),
+                        if (i < goal.contributions.length - 1) FinPilotSpacing.gap8,
+                      ],
+                    ],
+                  ),
+                FinPilotSpacing.gap40,
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildMetricTile(String label, String value, Color valColor) {
+class _MetricTile extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+
+  const _MetricTile({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fp = context.fpColors;
     return Column(
       children: [
         Text(
           value,
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: valColor),
+          style: FinPilotTypography.financialNumber(color, fontSize: 18),
         ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: QuantumTypography.caption,
-        ),
+        FinPilotSpacing.gap4,
+        Text(label, style: FinPilotTypography.caption(fp.textSecondary)),
       ],
     );
   }

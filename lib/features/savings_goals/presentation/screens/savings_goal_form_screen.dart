@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:expense_tracker/core/design_system/quantum_tokens.dart';
-import 'package:expense_tracker/core/design_system/quantum_glass_card.dart';
-import 'package:expense_tracker/core/design_system/quantum_button.dart';
-import 'package:expense_tracker/core/design_system/quantum_textfield.dart';
-import 'package:expense_tracker/core/presentation/widgets/ocean_mesh_background.dart';
+import 'package:expense_tracker/core/design_system/finpilot_ui.dart';
+import 'package:expense_tracker/core/utils/currency_formatter.dart';
+import 'package:expense_tracker/core/utils/date_formatter.dart';
 import 'package:expense_tracker/features/savings_goals/domain/entities/savings_goal_entity.dart';
 import 'package:expense_tracker/features/savings_goals/presentation/controllers/savings_goal_controller.dart';
 
@@ -21,7 +19,6 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
   final _nameController = TextEditingController();
   final _targetAmountController = TextEditingController();
   final _savedAmountController = TextEditingController(text: '0');
-  final _purposeCategoryController = TextEditingController(text: 'General Savings');
   final _notesController = TextEditingController();
 
   late DateTime _targetDate;
@@ -29,16 +26,16 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
   late IconData _selectedIcon;
   bool _isSaving = false;
 
-  final List<Color> _colorOptions = const [
-    QuantumColors.primaryAccent,
-    QuantumColors.cyan,
-    QuantumColors.violet,
-    QuantumColors.green,
-    QuantumColors.orange,
-    QuantumColors.red,
+  static const List<Color> _colorOptions = [
+    Color(0xFF10B981),
+    Color(0xFF0EA5E9),
+    Color(0xFF8B5CF6),
+    Color(0xFFF59E0B),
+    Color(0xFFEC4899),
+    Color(0xFFEF4444),
   ];
 
-  final List<IconData> _iconOptions = const [
+  static const List<IconData> _iconOptions = [
     Icons.savings_rounded,
     Icons.laptop_mac_rounded,
     Icons.flight_takeoff_rounded,
@@ -47,16 +44,6 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
     Icons.shopping_bag_rounded,
     Icons.school_rounded,
     Icons.fitness_center_rounded,
-  ];
-
-  final List<String> _purposePresets = const [
-    'General Savings',
-    'Tech & Devices',
-    'Travel & Vacation',
-    'Emergency Reserve',
-    'Vehicle & Transport',
-    'Real Estate & Home',
-    'Education & Skill',
   ];
 
   @override
@@ -82,15 +69,26 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
     _nameController.dispose();
     _targetAmountController.dispose();
     _savedAmountController.dispose();
-    _purposeCategoryController.dispose();
     _notesController.dispose();
     super.dispose();
   }
 
-  void _saveGoal() async {
+  Future<void> _pickTargetDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _targetDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 3650)),
+    );
+    if (picked != null) {
+      setState(() => _targetDate = picked);
+    }
+  }
+
+  Future<void> _saveGoal() async {
     final name = _nameController.text.trim();
-    final targetAmt = double.tryParse(_targetAmountController.text.trim());
-    final savedAmt = double.tryParse(_savedAmountController.text.trim()) ?? 0.0;
+    final targetAmt = double.tryParse(_targetAmountController.text.trim().replaceAll(',', ''));
+    final savedAmt = double.tryParse(_savedAmountController.text.trim().replaceAll(',', '')) ?? 0.0;
 
     if (name.isEmpty || targetAmt == null || targetAmt <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -103,7 +101,7 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
 
     final initialNote = _notesController.text.trim().isNotEmpty
         ? _notesController.text.trim()
-        : 'Goal created: $name (${_purposeCategoryController.text.trim()})';
+        : 'Initial savings for $name';
 
     final initialContributions = widget.existingGoal?.contributions ??
         (savedAmt > 0
@@ -137,239 +135,175 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
       await ref.read(savingsGoalControllerProvider.notifier).addGoal(goalToSave);
     }
 
+    if (!mounted) return;
     setState(() => _isSaving = false);
-
-    if (mounted) {
-      Navigator.of(context).pop();
-    }
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    return OceanMeshBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          title: Text(
-            widget.existingGoal != null ? 'Edit Custom Savings Goal' : 'Create Custom Savings Goal',
-            style: QuantumTypography.titleLarge,
-          ),
-          centerTitle: true,
-        ),
-        body: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.all(20.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              QuantumGlassCard(
-                material: QuantumGlassMaterial.md,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    QuantumTextField(
-                      label: 'What are you saving for? (Goal Name)',
-                      hintText: 'e.g. MacBook Pro, Emergency Fund, Summer Trip',
-                      controller: _nameController,
-                      prefixIcon: Icons.savings_outlined,
-                    ),
-                    const SizedBox(height: 16),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Goal Purpose Category',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: QuantumColors.secondaryText),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: _purposePresets.map((preset) {
-                            final isSelected = _purposeCategoryController.text == preset;
-                            return ChoiceChip(
-                              label: Text(preset),
-                              selected: isSelected,
-                              onSelected: (selected) {
-                                if (selected) {
-                                  setState(() => _purposeCategoryController.text = preset);
-                                }
-                              },
-                              selectedColor: QuantumColors.primaryAccent,
-                              backgroundColor: QuantumColors.glassSurface,
-                              labelStyle: TextStyle(
-                                color: isSelected ? Colors.white : QuantumColors.primaryText,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                            );
-                          }).toList(),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    QuantumTextField(
-                      label: 'Target Goal Amount (₹)',
-                      hintText: '50000.00',
-                      controller: _targetAmountController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      prefixIcon: Icons.account_balance_wallet_outlined,
-                    ),
-                    const SizedBox(height: 16),
-                    QuantumTextField(
-                      label: 'Initial Contribution Saved (₹)',
-                      hintText: '0.00',
-                      controller: _savedAmountController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      prefixIcon: Icons.attach_money_rounded,
-                    ),
-                    const SizedBox(height: 16),
-                    QuantumTextField(
-                      label: 'Goal Rationale / Notes (Optional)',
-                      hintText: 'e.g. Setting aside ₹500/day for upcoming purchase',
-                      controller: _notesController,
-                      prefixIcon: Icons.edit_note_rounded,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
+    final fp = context.fpColors;
+    final isEditing = widget.existingGoal != null;
 
-              // Target Date Selector
-              QuantumGlassCard(
-                material: QuantumGlassMaterial.sm,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.calendar_month_rounded, color: QuantumColors.cyan),
-                        const SizedBox(width: 12),
-                        Column(
+    return Scaffold(
+      backgroundColor: fp.background,
+      appBar: FinPilotAppBar(
+        title: isEditing ? 'Edit Savings Goal' : 'Create Savings Goal',
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: Icon(Icons.arrow_back_rounded, color: fp.textPrimary),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: ResponsiveContainer(
+            maxWidth: 720,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FinPilotCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FinPilotTextField(
+                        label: 'Goal Name',
+                        hintText: 'e.g. Emergency Fund, MacBook Pro, Vacation',
+                        controller: _nameController,
+                        prefixIcon: Icons.savings_outlined,
+                      ),
+                      FinPilotSpacing.gap16,
+                      FinPilotTextField(
+                        label: 'Target Amount (${CurrencyFormatter.defaultSymbol})',
+                        hintText: '50000',
+                        controller: _targetAmountController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        prefixIcon: Icons.flag_outlined,
+                      ),
+                      FinPilotSpacing.gap16,
+                      FinPilotTextField(
+                        label: isEditing
+                            ? 'Current Saved Amount (${CurrencyFormatter.defaultSymbol})'
+                            : 'Initial Saved Amount (${CurrencyFormatter.defaultSymbol})',
+                        hintText: '0',
+                        controller: _savedAmountController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        prefixIcon: Icons.account_balance_wallet_outlined,
+                      ),
+                      FinPilotSpacing.gap16,
+                      FinPilotTextField(
+                        label: 'Notes (Optional)',
+                        hintText: 'e.g. Setting aside ₹500/day',
+                        controller: _notesController,
+                        prefixIcon: Icons.edit_note_rounded,
+                      ),
+                    ],
+                  ),
+                ),
+                FinPilotSpacing.gap16,
+                FinPilotCard(
+                  onTap: _pickTargetDate,
+                  padding: FinPilotSpacing.compactCardPadding,
+                  child: Row(
+                    children: [
+                      Icon(Icons.calendar_today_outlined, color: fp.primary, size: 20),
+                      FinPilotSpacing.gap12,
+                      Expanded(
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Target Date',
-                              style: QuantumTypography.caption,
-                            ),
-                            const SizedBox(height: 2),
+                            Text('Target Date', style: FinPilotTypography.caption(fp.textSecondary)),
                             Text(
-                              '${_targetDate.day}/${_targetDate.month}/${_targetDate.year}',
-                              style: QuantumTypography.titleMedium,
+                              DateFormatter.formatFull(_targetDate),
+                              style: FinPilotTypography.body(fp.textPrimary),
                             ),
                           ],
                         ),
-                      ],
-                    ),
-                    TextButton(
-                      onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: _targetDate,
-                          firstDate: DateTime.now(),
-                          lastDate: DateTime.now().add(const Duration(days: 3650)),
-                        );
-                        if (picked != null) {
-                          setState(() => _targetDate = picked);
-                        }
-                      },
-                      child: const Text(
-                        'Change Date',
-                        style: TextStyle(fontWeight: FontWeight.w800, color: QuantumColors.cyan),
                       ),
-                    ),
-                  ],
+                      Text('Change', style: FinPilotTypography.label(fp.primary)),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-
-              // Icon & Color Selection Card
-              QuantumGlassCard(
-                material: QuantumGlassMaterial.sm,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Choose Icon Symbol', style: QuantumTypography.titleMedium),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: _iconOptions.map((iconData) {
-                        final isSelected = _selectedIcon.codePoint == iconData.codePoint;
-                        return GestureDetector(
-                          onTap: () => setState(() => _selectedIcon = iconData),
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? Color(_selectedColorValue).withValues(alpha: 0.25)
-                                  : QuantumColors.glassSurface,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: isSelected ? Color(_selectedColorValue) : Colors.transparent,
-                                width: 1.5,
+                FinPilotSpacing.gap16,
+                FinPilotCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Icon', style: FinPilotTypography.label(fp.textSecondary)),
+                      FinPilotSpacing.gap12,
+                      Wrap(
+                        spacing: FinPilotSpacing.s8,
+                        runSpacing: FinPilotSpacing.s8,
+                        children: _iconOptions.map((iconData) {
+                          final isSelected = _selectedIcon.codePoint == iconData.codePoint;
+                          final accent = Color(_selectedColorValue);
+                          return InkWell(
+                            onTap: () => setState(() => _selectedIcon = iconData),
+                            borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
+                            child: Container(
+                              padding: const EdgeInsets.all(FinPilotSpacing.s12),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? accent.withValues(alpha: 0.16)
+                                    : fp.secondaryBackground,
+                                borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
+                                border: Border.all(
+                                  color: isSelected ? accent : fp.border,
+                                ),
+                              ),
+                              child: Icon(
+                                iconData,
+                                color: isSelected ? accent : fp.textSecondary,
+                                size: 22,
                               ),
                             ),
-                            child: Icon(
-                              iconData,
-                              color: isSelected ? Color(_selectedColorValue) : QuantumColors.mutedText,
-                              size: 22,
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 20),
-                    const Text('Choose Color Accent', style: QuantumTypography.titleMedium),
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: _colorOptions.map((c) {
-                        final isSelected = _selectedColorValue == c.toARGB32();
-                        return GestureDetector(
-                          onTap: () => setState(() => _selectedColorValue = c.toARGB32()),
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: c,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: isSelected ? Colors.white : Colors.transparent,
-                                width: 3,
+                          );
+                        }).toList(),
+                      ),
+                      FinPilotSpacing.gap20,
+                      Text('Accent Color', style: FinPilotTypography.label(fp.textSecondary)),
+                      FinPilotSpacing.gap12,
+                      Wrap(
+                        spacing: FinPilotSpacing.s12,
+                        runSpacing: FinPilotSpacing.s12,
+                        children: _colorOptions.map((c) {
+                          final isSelected = _selectedColorValue == c.toARGB32();
+                          return InkWell(
+                            onTap: () => setState(() => _selectedColorValue = c.toARGB32()),
+                            borderRadius: BorderRadius.circular(FinPilotSpacing.radiusPill),
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: c,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: isSelected ? fp.textPrimary : Colors.transparent,
+                                  width: 2.5,
+                                ),
                               ),
-                              boxShadow: [
-                                if (isSelected)
-                                  BoxShadow(
-                                    color: c.withValues(alpha: 0.6),
-                                    blurRadius: 10,
-                                  ),
-                              ],
+                              child: isSelected
+                                  ? const Icon(Icons.check_rounded, size: 18, color: Colors.white)
+                                  : null,
                             ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ],
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 32),
-
-              Center(
-                child: QuantumButton(
-                  label: widget.existingGoal != null ? 'Update Custom Goal' : 'Create Custom Goal',
-                  icon: Icons.check_circle_outline_rounded,
+                FinPilotSpacing.gap24,
+                FinPilotButton(
+                  label: isEditing ? 'Update Goal' : 'Create Goal',
+                  icon: Icons.check_rounded,
+                  expand: true,
                   isLoading: _isSaving,
                   onPressed: _saveGoal,
                 ),
-              ),
-              const SizedBox(height: 40),
-            ],
+                FinPilotSpacing.gap32,
+              ],
+            ),
           ),
         ),
       ),
