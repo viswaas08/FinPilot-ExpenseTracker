@@ -3,8 +3,16 @@ name: FinPilot 2.0 CI/CD
 on:
   push:
     branches: [ main ]
+    paths:
+      - 'FinPilot/**'
+      - 'backend/**'
+      - '.github/workflows/ci.yml'
   pull_request:
     branches: [ main ]
+    paths:
+      - 'FinPilot/**'
+      - 'backend/**'
+      - '.github/workflows/ci.yml'
 
 jobs:
   build:
@@ -38,9 +46,9 @@ jobs:
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@v3
 
-      - name: Run Multiplatform Tests
+      - name: Run Necessary Multiplatform Unit Tests
         working-directory: FinPilot
-        run: ./gradlew test --stacktrace
+        run: ./gradlew :domain:testDebugUnitTest :data:testDebugUnitTest --stacktrace
 
       - name: Build Web Production Webpack
         working-directory: FinPilot

@@ -216,7 +216,7 @@ fun EmptyStateView(
                 shape = RoundedCornerShape(AppTokens.RadiusButton),
                 colors = ButtonDefaults.buttonColors(containerColor = FinPilotTheme.colors.primary)
             ) {
-                Text(text = actionButtonText, color = Color.white, fontWeight = FontWeight.SemiBold)
+                Text(text = actionButtonText, color = Color.White, fontWeight = FontWeight.SemiBold)
             }
         }
     }

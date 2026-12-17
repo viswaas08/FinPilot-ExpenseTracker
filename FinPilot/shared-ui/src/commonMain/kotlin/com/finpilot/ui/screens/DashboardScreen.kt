@@ -224,7 +224,8 @@ fun DashboardScreen(
                                 style = AppTypography.CurrencyDisplaySmall,
                                 color = if (acc.type == AccountType.CREDIT_CARD) colors.danger else colors.textPrimary
                             )
-                            if (acc.type == AccountType.CREDIT_CARD && acc.creditLimit != null) {
+                            val limit = acc.creditLimit
+                            if (acc.type == AccountType.CREDIT_CARD && limit != null) {
                                 Spacer(modifier = Modifier.height(AppTokens.Space8))
                                 acc.creditUtilizationPercentage?.let { util ->
                                     CustomProgressBar(
@@ -233,7 +234,7 @@ fun DashboardScreen(
                                     )
                                     Spacer(modifier = Modifier.height(AppTokens.Space4))
                                     Text(
-                                        text = "${util.toInt()}% used of ${acc.creditLimit.toFormattedString()}",
+                                        text = "${util.toInt()}% used of ${limit.toFormattedString()}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = colors.textMuted
                                     )

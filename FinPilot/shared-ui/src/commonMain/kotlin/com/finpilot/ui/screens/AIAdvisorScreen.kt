@@ -22,6 +22,7 @@ import com.finpilot.core.theme.FinPilotTheme
 import com.finpilot.domain.models.FinancialHealthScore
 import com.finpilot.ui.components.CustomProgressBar
 import com.finpilot.ui.components.LiquidCard
+import kotlinx.coroutines.launch
 
 data class ChatMessage(val isUser: Boolean, val text: String)
 
@@ -239,7 +240,7 @@ fun AIAdvisorScreen(
                                 chatMessages = chatMessages + ChatMessage(true, text)
                                 promptInput = ""
                                 isThinking = true
-                                kotlinx.coroutines.GlobalScope.apply {
+                                scope.launch {
                                     val reply = onAskAI(text)
                                     chatMessages = chatMessages + ChatMessage(false, reply)
                                     isThinking = false
