@@ -53,7 +53,12 @@ class AuthController extends StateNotifier<AuthState> {
         )) {
     _authRepository.authStateChanges.listen((user) {
       if (state.isAdmin && user == null) return;
-      state = state.copyWith(user: user, clearUser: user == null);
+      final needsLink = user != null && !user.isAdmin && !_authRepository.hasPasswordProvider();
+      state = state.copyWith(
+        user: user,
+        clearUser: user == null,
+        needsPasswordLink: needsLink,
+      );
     });
   }
 

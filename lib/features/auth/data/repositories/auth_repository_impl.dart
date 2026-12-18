@@ -81,6 +81,13 @@ class AuthRepositoryImpl implements AuthRepository {
     }
 
     if (_firebaseService.isInitialized) {
+      if (kIsWeb) {
+        unawaited(() async {
+          try {
+            await fb.FirebaseAuth.instance.getRedirectResult();
+          } catch (_) {}
+        }());
+      }
       fb.FirebaseAuth.instance.authStateChanges().listen((fbUser) async {
         if (fbUser != null) {
           final email = fbUser.email ?? 'viswaas08@gmail.com';
@@ -265,7 +272,27 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       if (kIsWeb) {
         final googleProvider = fb.GoogleAuthProvider();
-        final userCredential = await fb.FirebaseAuth.instance.signInWithPopup(googleProvider);
+        googleProvider.setCustomParameters({'prompt': 'select_account'});
+        fb.UserCredential userCredential;
+        try {
+          userCredential = await fb.FirebaseAuth.instance.signInWithPopup(googleProvider);
+        } on fb.FirebaseAuthException catch (e) {
+          if (e.code == 'popup-blocked' ||
+              e.code == 'operation-not-supported-in-this-environment') {
+            await fb.FirebaseAuth.instance.signInWithRedirect(googleProvider);
+            throw const AuthFailure(
+              message: 'Redirecting to Google Sign-In...',
+              code: 'redirect-started',
+            );
+          }
+          if (e.code == 'account-exists-with-different-credential') {
+            throw const AuthFailure(
+              message: 'An account already exists with this email using password sign-in. Sign in with your email and password first — both methods share your synced FinPilot data.',
+              code: 'account-exists-with-different-credential',
+            );
+          }
+          rethrow;
+        }
         final fbUser = userCredential.user;
         if (fbUser == null) {
           throw const AuthFailure(message: 'Google Sign-In failed: user profile is empty');
@@ -314,6 +341,17 @@ class AuthRepositoryImpl implements AuthRepository {
           );
           final userCredential = await fb.FirebaseAuth.instance.signInWithCredential(credential);
           fbUser = userCredential.user;
+        } on fb.FirebaseAuthException catch (e) {
+          if (e.code == 'account-exists-with-different-credential') {
+            throw const AuthFailure(
+              message: 'An account already exists with this email using password sign-in. Sign in with your email and password — both methods share your synced FinPilot data.',
+              code: 'account-exists-with-different-credential',
+            );
+          }
+          throw AuthFailure(
+            message: e.message ?? 'Firebase Google authentication failed (${e.code}).',
+            code: e.code,
+          );
         } catch (e) {
           debugPrint('Firebase signInWithCredential failed: $e');
         }
@@ -361,6 +399,12 @@ class AuthRepositoryImpl implements AuthRepository {
 
       if (errStr.contains('canceled') || errStr.contains('cancelled')) {
         throw const AuthFailure(message: 'Google Sign-In canceled');
+      }
+      if (errStr.contains('ApiException: 10') || errStr.contains('sign_in_failed')) {
+        throw const AuthFailure(
+          message: 'Android Google OAuth SHA-1 mismatch (ApiException 10). Add your build keystore SHA-1 in Firebase Console -> Project Settings -> Android App, or sign in with Email & Password.',
+          code: 'google-sha1-mismatch',
+        );
       }
 
       throw AuthFailure(
