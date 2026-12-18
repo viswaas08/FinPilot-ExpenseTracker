@@ -340,46 +340,63 @@ class AuthRepositoryImpl implements AuthRepository {
         await googleSignIn.signOut();
       } catch (_) {}
 
-      googleUser = await googleSignIn.signIn();
-      if (googleUser == null) {
-        throw const AuthFailure(message: 'Google Sign-In canceled by user');
-      }
-
       fb.User? fbUser;
-      if (_firebaseService.isInitialized) {
-        try {
-          final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
-          final fb.AuthCredential credential = fb.GoogleAuthProvider.credential(
-            accessToken: googleAuth.accessToken,
-            idToken: googleAuth.idToken,
-          );
-          final userCredential = await fb.FirebaseAuth.instance.signInWithCredential(credential);
-          fbUser = userCredential.user;
-        } on fb.FirebaseAuthException catch (e) {
-          if (e.code == 'account-exists-with-different-credential') {
-            throw const AuthFailure(
-              message: 'An account already exists with this email using password sign-in. Sign in with your email and password — both methods share your synced FinPilot data.',
-              code: 'account-exists-with-different-credential',
+      try {
+        googleUser = await googleSignIn.signIn();
+        if (googleUser == null) {
+          throw const AuthFailure(message: 'Google Sign-In canceled by user');
+        }
+
+        if (_firebaseService.isInitialized) {
+          try {
+            final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+            final fb.AuthCredential credential = fb.GoogleAuthProvider.credential(
+              accessToken: googleAuth.accessToken,
+              idToken: googleAuth.idToken,
+            );
+            final userCredential = await fb.FirebaseAuth.instance.signInWithCredential(credential);
+            fbUser = userCredential.user;
+          } on fb.FirebaseAuthException catch (e) {
+            if (e.code == 'account-exists-with-different-credential') {
+              throw const AuthFailure(
+                message: 'An account already exists with this email using password sign-in. Sign in with your email and password — both methods share your synced FinPilot data.',
+                code: 'account-exists-with-different-credential',
+              );
+            }
+            throw AuthFailure(
+              message: e.message ?? 'Firebase Google authentication failed (${e.code}).',
+              code: e.code,
             );
           }
-          throw AuthFailure(
-            message: e.message ?? 'Firebase Google authentication failed (${e.code}).',
-            code: e.code,
-          );
-        } catch (e) {
-          debugPrint('Firebase signInWithCredential failed: $e');
         }
-
-        if (fbUser == null) {
-          throw const AuthFailure(
-            message: 'Google Sign-In could not authenticate with Firebase. Please check your connection and try again.',
-            code: 'firebase-google-auth-failed',
-          );
+      } catch (e) {
+        if (e is AuthFailure) rethrow;
+        final errStr = e.toString();
+        // If native GoogleSignIn fails due to SHA-1 mismatch (ApiException: 10) on ephemeral CI builds,
+        // fall back to Firebase Auth's web/CustomTab OAuth flow which does not require keystore SHA-1.
+        if (_firebaseService.isInitialized &&
+            (errStr.contains('ApiException: 10') || errStr.contains('sign_in_failed'))) {
+          final googleProvider = fb.GoogleAuthProvider();
+          googleProvider.setCustomParameters({'prompt': 'select_account'});
+          final userCredential = await fb.FirebaseAuth.instance.signInWithProvider(googleProvider);
+          fbUser = userCredential.user;
+        } else {
+          rethrow;
         }
       }
 
-      final email = fbUser?.email ?? googleUser.email;
-      final resolvedName = _formatDisplayName(fbUser?.displayName ?? googleUser.displayName, email);
+      if (_firebaseService.isInitialized && fbUser == null) {
+        throw const AuthFailure(
+          message: 'Google Sign-In could not authenticate with Firebase. Please check your connection and try again.',
+          code: 'firebase-google-auth-failed',
+        );
+      }
+
+      final email = fbUser?.email ?? googleUser?.email ?? '';
+      final resolvedName = _formatDisplayName(
+        fbUser?.displayName ?? googleUser?.displayName,
+        email,
+      );
       if (fbUser != null && fbUser.displayName != resolvedName) {
         try {
           await fbUser.updateDisplayName(resolvedName);
@@ -394,7 +411,7 @@ class AuthRepositoryImpl implements AuthRepository {
         id: stableId,
         email: email,
         displayName: resolvedName,
-        photoUrl: fbUser?.photoURL ?? googleUser.photoUrl ?? 'https://picsum.photos/seed/googleuser/200',
+        photoUrl: fbUser?.photoURL ?? googleUser?.photoUrl ?? 'https://picsum.photos/seed/googleuser/200',
         createdAt: DateTime.now(),
       );
 
