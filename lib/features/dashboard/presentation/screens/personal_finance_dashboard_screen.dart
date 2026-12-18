@@ -46,15 +46,12 @@ class PersonalFinanceDashboardScreen extends ConsumerWidget {
     return ResponsiveLayout(
       builder: (context, tier, constraints) {
         final isDesktop = tier == ScreenTier.compactDesktop || tier == ScreenTier.largeDesktop;
-        final isCompactMobile = tier == ScreenTier.compactMobile;
 
-        return SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          child: ResponsiveContainer(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 1. Header & Quick Actions
+        final dashboardContent = ResponsiveContainer(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (isDesktop) ...[
                 Wrap(
                   spacing: FinPilotSpacing.s16,
                   runSpacing: FinPilotSpacing.s12,
@@ -65,10 +62,8 @@ class PersonalFinanceDashboardScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Welcome back, $userName',
-                          style: isCompactMobile
-                              ? FinPilotTypography.heading3(fp.textPrimary)
-                              : FinPilotTypography.heading2(fp.textPrimary),
+                          'Hi, $userName',
+                          style: FinPilotTypography.heading2(fp.textPrimary),
                         ),
                         FinPilotSpacing.gap4,
                         Text(
@@ -82,7 +77,7 @@ class PersonalFinanceDashboardScreen extends ConsumerWidget {
                       runSpacing: FinPilotSpacing.s8,
                       children: [
                         FinPilotButton(
-                          label: 'Add Expense',
+                          label: 'Add Transaction',
                           icon: Icons.add_rounded,
                           onPressed: () => context.push('/add-expense'),
                         ),
@@ -97,99 +92,173 @@ class PersonalFinanceDashboardScreen extends ConsumerWidget {
                   ],
                 ),
                 FinPilotSpacing.gap24,
+              ],
 
-                // 2. Hero Net Balance Card
-                BalanceCard(
-                  netBalance: netBalance,
-                  totalIncome: totalIncome,
-                  totalExpense: totalExpense,
-                  savingsRate: savingsRate,
-                  onAddExpense: () => context.push('/add-expense'),
-                ),
-                FinPilotSpacing.gap16,
+              // 1. Hero 3D Layered Balance Card
+              BalanceCard(
+                netBalance: netBalance,
+                totalIncome: totalIncome,
+                totalExpense: totalExpense,
+                savingsRate: savingsRate,
+                onAddExpense: () => context.push('/add-expense'),
+              ),
+              FinPilotSpacing.gap20,
 
-                // 3. Adaptive KPI Grid
-                ResponsiveGrid(
-                  mobileColumns: 1,
-                  tabletColumns: 2,
-                  desktopColumns: 4,
-                  children: [
-                    FinancialMetricCard(
-                      label: 'Monthly Income',
-                      amount: totalIncome,
-                      icon: Icons.arrow_downward_rounded,
-                      accentColor: fp.income,
-                      subtitle: '${expenseState.expenses.where((e) => e.isIncome).length} entries',
-                      onTap: () => context.push('/income'),
-                    ),
-                    FinancialMetricCard(
-                      label: 'Monthly Expenses',
-                      amount: totalExpense,
-                      icon: Icons.arrow_upward_rounded,
-                      accentColor: fp.expense,
-                      subtitle: '${expenseState.expenses.where((e) => !e.isIncome).length} entries',
-                      onTap: () => context.push('/add-expense'),
-                    ),
-                    FinancialMetricCard(
-                      label: 'Budget Utilization',
-                      amount: budgetState.totalSpent,
-                      customValue: '${budgetUtil.toStringAsFixed(0)}%',
-                      icon: Icons.pie_chart_outline_rounded,
-                      accentColor: budgetUtil > 90 ? fp.error : fp.primary,
-                      subtitle: totalLimit > 0
-                          ? 'of ${CurrencyFormatter.format(totalLimit)} limit'
-                          : 'No monthly budget set',
-                      onTap: () => context.push('/budget'),
-                    ),
-                    FinancialMetricCard(
-                      label: 'Financial Health',
-                      amount: budgetState.healthScore.toDouble(),
-                      customValue: '${budgetState.healthScore}/100',
-                      icon: Icons.favorite_border_rounded,
-                      accentColor: fp.primary,
-                      subtitle: budgetState.healthLabel,
-                      onTap: () => context.push('/ai-insights'),
-                    ),
-                  ],
-                ),
-                FinPilotSpacing.gap24,
+              // 2. CaBank 3x3 Soft Elevated Quick Action Grid
+              _CaBankActionGrid(isDesktop: isDesktop),
+              FinPilotSpacing.gap20,
 
-                // 4. Main Content Columns (2-column on desktop, 1-column on mobile/tablet)
-                if (isDesktop)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: _PrimaryDashboardColumn(
-                          recentTx: recentTx,
-                          isLoading: expenseState.isLoading,
-                        ),
-                      ),
-                      FinPilotSpacing.gap20,
-                      Expanded(
-                        flex: 2,
-                        child: _SecondaryDashboardColumn(
-                          budgetState: budgetState,
-                          activeGoals: activeGoals,
-                          upcomingRecurring: upcomingRecurring,
-                        ),
-                      ),
-                    ],
-                  )
-                else ...[
-                  _PrimaryDashboardColumn(
-                    recentTx: recentTx,
-                    isLoading: expenseState.isLoading,
+              // 3. Adaptive KPI Grid
+              ResponsiveGrid(
+                mobileColumns: 2,
+                tabletColumns: 2,
+                desktopColumns: 4,
+                children: [
+                  FinancialMetricCard(
+                    label: 'Monthly Income',
+                    amount: totalIncome,
+                    icon: Icons.arrow_downward_rounded,
+                    accentColor: fp.income,
+                    subtitle: '${expenseState.expenses.where((e) => e.isIncome).length} entries',
+                    onTap: () => context.push('/income'),
                   ),
-                  FinPilotSpacing.gap20,
-                  _SecondaryDashboardColumn(
-                    budgetState: budgetState,
-                    activeGoals: activeGoals,
-                    upcomingRecurring: upcomingRecurring,
+                  FinancialMetricCard(
+                    label: 'Monthly Expenses',
+                    amount: totalExpense,
+                    icon: Icons.arrow_upward_rounded,
+                    accentColor: fp.expense,
+                    subtitle: '${expenseState.expenses.where((e) => !e.isIncome).length} entries',
+                    onTap: () => context.push('/expenses'),
+                  ),
+                  FinancialMetricCard(
+                    label: 'Budget Used',
+                    amount: budgetState.totalSpent,
+                    customValue: '${budgetUtil.toStringAsFixed(0)}%',
+                    icon: Icons.pie_chart_outline_rounded,
+                    accentColor: budgetUtil > 90 ? fp.error : fp.primary,
+                    subtitle: totalLimit > 0
+                        ? 'of ${CurrencyFormatter.format(totalLimit)}'
+                        : 'Set budget',
+                    onTap: () => context.push('/budget'),
+                  ),
+                  FinancialMetricCard(
+                    label: 'Health Score',
+                    amount: budgetState.healthScore.toDouble(),
+                    customValue: '${budgetState.healthScore}/100',
+                    icon: Icons.favorite_border_rounded,
+                    accentColor: fp.primary,
+                    subtitle: budgetState.healthLabel,
+                    onTap: () => context.push('/ai-insights'),
                   ),
                 ],
-                FinPilotSpacing.gap32,
+              ),
+              FinPilotSpacing.gap24,
+
+              // 4. Main Content Columns (2-column on desktop, 1-column on mobile/tablet)
+              if (isDesktop)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: _PrimaryDashboardColumn(
+                        recentTx: recentTx,
+                        isLoading: expenseState.isLoading,
+                      ),
+                    ),
+                    FinPilotSpacing.gap20,
+                    Expanded(
+                      flex: 2,
+                      child: _SecondaryDashboardColumn(
+                        budgetState: budgetState,
+                        activeGoals: activeGoals,
+                        upcomingRecurring: upcomingRecurring,
+                      ),
+                    ),
+                  ],
+                )
+              else ...[
+                _PrimaryDashboardColumn(
+                  recentTx: recentTx,
+                  isLoading: expenseState.isLoading,
+                ),
+                FinPilotSpacing.gap20,
+                _SecondaryDashboardColumn(
+                  budgetState: budgetState,
+                  activeGoals: activeGoals,
+                  upcomingRecurring: upcomingRecurring,
+                ),
+              ],
+              FinPilotSpacing.gap32,
+            ],
+          ),
+        );
+
+        if (isDesktop) {
+          return SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: dashboardContent,
+          );
+        }
+
+        // Mobile & Tablet: Signature CaBank #3629B7 header + curved white sheet
+        return Container(
+          color: const Color(0xFF3629B7),
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 22,
+                        backgroundColor: Colors.white.withValues(alpha: 0.2),
+                        child: Text(
+                          userName.isNotEmpty ? userName[0].toUpperCase() : 'F',
+                          style: FinPilotTypography.heading3(Colors.white),
+                        ),
+                      ),
+                      FinPilotSpacing.gap12,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Hi, $userName',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: FinPilotTypography.title(Colors.white).copyWith(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              'FinPilot Quantum Studio',
+                              style: FinPilotTypography.caption(
+                                Colors.white.withValues(alpha: 0.78),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Notifications',
+                        icon: const Icon(Icons.notifications_none_rounded, color: Colors.white),
+                        onPressed: () => context.push('/notifications'),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: fp.background,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+                  ),
+                  child: dashboardContent,
+                ),
               ],
             ),
           ),
@@ -447,6 +516,106 @@ class _SecondaryDashboardColumn extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _CaBankActionGrid extends StatelessWidget {
+  final bool isDesktop;
+
+  const _CaBankActionGrid({required this.isDesktop});
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      (
+        label: 'Accounts\nand Cards',
+        icon: Icons.account_balance_wallet_rounded,
+        color: const Color(0xFF3629B7),
+        route: '/income',
+      ),
+      (
+        label: 'Add\nTransaction',
+        icon: Icons.swap_horiz_rounded,
+        color: const Color(0xFFFF4267),
+        route: '/add-expense',
+      ),
+      (
+        label: 'All\nHistory',
+        icon: Icons.receipt_long_rounded,
+        color: const Color(0xFF0890FE),
+        route: '/expenses',
+      ),
+      (
+        label: 'Monthly\nBudgets',
+        icon: Icons.pie_chart_rounded,
+        color: const Color(0xFFFFAF2A),
+        route: '/budget',
+      ),
+      (
+        label: 'Savings\nGoals',
+        icon: Icons.savings_rounded,
+        color: const Color(0xFF4DC9A4),
+        route: '/savings-goals',
+      ),
+      (
+        label: 'Recurring\nBills',
+        icon: Icons.autorenew_rounded,
+        color: const Color(0xFF5655D2),
+        route: '/recurring',
+      ),
+      (
+        label: 'Analytics\nReport',
+        icon: Icons.bar_chart_rounded,
+        color: const Color(0xFF3629B7),
+        route: '/analytics',
+      ),
+      (
+        label: 'Google\nSheets',
+        icon: Icons.table_chart_rounded,
+        color: const Color(0xFF0890FE),
+        route: '/google-sheets',
+      ),
+      (
+        label: 'AI\nInsights',
+        icon: Icons.auto_awesome_rounded,
+        color: const Color(0xFFFF4267),
+        route: '/ai-insights',
+      ),
+    ];
+
+    return ResponsiveGrid(
+      mobileColumns: 3,
+      tabletColumns: 3,
+      desktopColumns: isDesktop ? 9 : 3,
+      spacing: FinPilotSpacing.s12,
+      runSpacing: FinPilotSpacing.s12,
+      children: items
+          .map(
+            (item) => FinPilotCard(
+              radius: 15,
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+              onTap: () => context.push(item.route),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(item.icon, size: 28, color: item.color),
+                  FinPilotSpacing.gap8,
+                  Text(
+                    item.label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: FinPilotTypography.caption(context.fpColors.textSecondary).copyWith(
+                      fontWeight: FontWeight.w500,
+                      height: 1.25,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+          .toList(),
     );
   }
 }

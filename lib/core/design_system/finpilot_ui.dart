@@ -1,6 +1,7 @@
 export 'finpilot_colors.dart';
 export 'finpilot_spacing.dart';
 export 'finpilot_typography.dart';
+export 'components/cabank_header_scaffold.dart';
 export 'components/finpilot_cards.dart';
 export 'components/finpilot_inputs.dart';
 export 'components/finpilot_navigation.dart';

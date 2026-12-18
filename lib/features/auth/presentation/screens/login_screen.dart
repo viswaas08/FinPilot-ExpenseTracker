@@ -47,192 +47,168 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final authState = ref.watch(authControllerProvider);
     final fp = context.fpColors;
 
-    return Scaffold(
-      backgroundColor: fp.background,
-      body: SafeArea(
+    return CaBankHeaderScaffold(
+      title: 'Sign in',
+      headerHeight: 108,
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         child: Center(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.all(context.horizontalPadding),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: FinPilotCard(
-                padding: const EdgeInsets.all(FinPilotSpacing.s24),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Welcome Back',
+                    style: FinPilotTypography.heading1(fp.primary).copyWith(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  FinPilotSpacing.gap4,
+                  Text(
+                    'Hello there, sign in to FinPilot to continue',
+                    style: FinPilotTypography.bodySmall(fp.textPrimary).copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  FinPilotSpacing.gap24,
+                  const Center(
+                    child: CaBankIllustrationBadge(
+                      icon: Icons.lock_outline_rounded,
+                      size: 148,
+                    ),
+                  ),
+                  FinPilotSpacing.gap24,
+                  if (authState.errorMessage != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(FinPilotSpacing.s12),
+                      decoration: BoxDecoration(
+                        color: fp.error.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(color: fp.error.withValues(alpha: 0.3)),
+                      ),
+                      child: Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(FinPilotSpacing.s12),
-                            decoration: BoxDecoration(
-                              color: fp.primary,
-                              borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
-                            ),
-                            child: const Icon(
-                              Icons.account_balance_wallet_rounded,
-                              size: 24,
-                              color: Colors.white,
-                            ),
-                          ),
-                          FinPilotSpacing.gap12,
+                          Icon(Icons.error_outline_rounded, color: fp.error, size: 18),
+                          FinPilotSpacing.gap8,
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('FinPilot 2.0', style: FinPilotTypography.heading3(fp.textPrimary)),
-                                Text(
-                                  'Personal Finance & Wealth OS',
-                                  style: FinPilotTypography.caption(fp.textSecondary),
-                                ),
-                              ],
+                            child: Text(
+                              authState.errorMessage!,
+                              style: FinPilotTypography.bodySmall(fp.error),
                             ),
                           ),
                         ],
                       ),
-                      FinPilotSpacing.gap24,
-                      Text('Welcome back', style: FinPilotTypography.heading2(fp.textPrimary)),
-                      FinPilotSpacing.gap4,
+                    ),
+                    FinPilotSpacing.gap16,
+                  ],
+                  FinPilotTextField(
+                    controller: _emailController,
+                    hintText: 'Email address',
+                    prefixIcon: Icons.mail_outline_rounded,
+                    keyboardType: TextInputType.emailAddress,
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Enter your email address.';
+                      }
+                      if (!value.contains('@')) {
+                        return 'Enter a valid email address.';
+                      }
+                      return null;
+                    },
+                  ),
+                  FinPilotSpacing.gap16,
+                  FinPilotTextField(
+                    controller: _passwordController,
+                    hintText: 'Password',
+                    prefixIcon: Icons.lock_outline_rounded,
+                    obscureText: _obscurePassword,
+                    suffixIcon: IconButton(
+                      tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        size: 20,
+                        color: fp.textSecondary,
+                      ),
+                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                    ),
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Enter your password.';
+                      }
+                      if (value.length < 6) {
+                        return 'Password must be at least 6 characters.';
+                      }
+                      return null;
+                    },
+                  ),
+                  FinPilotSpacing.gap8,
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => context.push('/forgot-password'),
+                      child: Text(
+                        'Forgot your password ?',
+                        style: FinPilotTypography.caption(fp.textMuted).copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
+                  FinPilotSpacing.gap16,
+                  FinPilotButton(
+                    label: 'Sign in',
+                    expand: true,
+                    isLoading: authState.isLoading,
+                    onPressed: _handleLogin,
+                  ),
+                  FinPilotSpacing.gap16,
+                  Row(
+                    children: [
+                      Expanded(child: Divider(color: fp.border)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: FinPilotSpacing.s12),
+                        child: Text('or', style: FinPilotTypography.caption(fp.textSecondary)),
+                      ),
+                      Expanded(child: Divider(color: fp.border)),
+                    ],
+                  ),
+                  FinPilotSpacing.gap16,
+                  FinPilotButton(
+                    label: 'Continue with Google',
+                    icon: Icons.g_mobiledata_rounded,
+                    variant: FinPilotButtonVariant.outline,
+                    expand: true,
+                    isLoading: authState.isLoading,
+                    onPressed: _handleGoogleLogin,
+                  ),
+                  FinPilotSpacing.gap24,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
                       Text(
-                        'Sign in to access your synced accounts and budgets.',
-                        style: FinPilotTypography.bodySmall(fp.textSecondary),
+                        "Don't have an account?",
+                        style: FinPilotTypography.bodySmall(fp.textPrimary),
                       ),
-                      FinPilotSpacing.gap20,
-                      if (authState.errorMessage != null) ...[
-                        Container(
-                          padding: const EdgeInsets.all(FinPilotSpacing.s12),
-                          decoration: BoxDecoration(
-                            color: fp.error.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
-                            border: Border.all(color: fp.error.withValues(alpha: 0.4)),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.error_outline_rounded, size: 18, color: fp.error),
-                              FinPilotSpacing.gap8,
-                              Expanded(
-                                child: Text(
-                                  authState.errorMessage!,
-                                  style: FinPilotTypography.bodySmall(fp.error),
-                                ),
-                              ),
-                            ],
+                      TextButton(
+                        onPressed: () => context.push('/register'),
+                        child: Text(
+                          'Sign Up',
+                          style: FinPilotTypography.label(fp.primary).copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        FinPilotSpacing.gap16,
-                      ],
-                      FinPilotTextField(
-                        controller: _emailController,
-                        label: 'Email address',
-                        hintText: 'you@example.com',
-                        prefixIcon: Icons.email_outlined,
-                        keyboardType: TextInputType.emailAddress,
-                        validator: (val) {
-                          if (val == null || val.trim().isEmpty) {
-                            return 'Enter your email address.';
-                          }
-                          if (!val.contains('@')) {
-                            return 'Enter a valid email address (e.g. name@domain.com).';
-                          }
-                          return null;
-                        },
-                      ),
-                      FinPilotSpacing.gap16,
-                      FinPilotTextField(
-                        controller: _passwordController,
-                        label: 'Password',
-                        hintText: 'Enter your password',
-                        prefixIcon: Icons.lock_outline_rounded,
-                        obscureText: _obscurePassword,
-                        suffixIcon: IconButton(
-                          tooltip: _obscurePassword ? 'Show password' : 'Hide password',
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                            color: fp.textSecondary,
-                          ),
-                          onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                        ),
-                        validator: (val) {
-                          if (val == null || val.isEmpty) {
-                            return 'Enter your password.';
-                          }
-                          if (val.length < 6) {
-                            return 'Password must be at least 6 characters.';
-                          }
-                          return null;
-                        },
-                      ),
-                      FinPilotSpacing.gap12,
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Checkbox(
-                                value: authState.rememberMe,
-                                activeColor: fp.primary,
-                                onChanged: (v) => ref
-                                    .read(authControllerProvider.notifier)
-                                    .toggleRememberMe(v ?? true),
-                              ),
-                              Text('Remember me', style: FinPilotTypography.bodySmall(fp.textSecondary)),
-                            ],
-                          ),
-                          TextButton(
-                            onPressed: () => context.push('/forgot-password'),
-                            child: const Text('Forgot password?'),
-                          ),
-                        ],
-                      ),
-                      FinPilotSpacing.gap16,
-                      FinPilotButton(
-                        label: 'Sign In',
-                        expand: true,
-                        isLoading: authState.isLoading,
-                        onPressed: _handleLogin,
-                      ),
-                      FinPilotSpacing.gap16,
-                      Row(
-                        children: [
-                          Expanded(child: Divider(color: fp.border)),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: FinPilotSpacing.s12),
-                            child: Text('OR', style: FinPilotTypography.caption(fp.textMuted)),
-                          ),
-                          Expanded(child: Divider(color: fp.border)),
-                        ],
-                      ),
-                      FinPilotSpacing.gap16,
-                      FinPilotButton(
-                        label: 'Continue with Google',
-                        icon: Icons.g_mobiledata_rounded,
-                        variant: FinPilotButtonVariant.outline,
-                        expand: true,
-                        isLoading: authState.isLoading,
-                        onPressed: _handleGoogleLogin,
-                      ),
-                      FinPilotSpacing.gap20,
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'New to FinPilot? ',
-                            style: FinPilotTypography.bodySmall(fp.textSecondary),
-                          ),
-                          TextButton(
-                            onPressed: () => context.push('/register'),
-                            child: const Text('Create account'),
-                          ),
-                        ],
                       ),
                     ],
                   ),
-                ),
+                ],
               ),
             ),
           ),

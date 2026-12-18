@@ -268,28 +268,94 @@ class FinPilotBottomNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fp = context.fpColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
       decoration: BoxDecoration(
         color: fp.surface,
-        border: Border(top: BorderSide(color: fp.border, width: 1)),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: const Color(0xFF3629B7).withValues(alpha: 0.08),
+                  blurRadius: 20,
+                  offset: const Offset(0, -4),
+                ),
+              ],
+        border: isDark ? Border(top: BorderSide(color: fp.border, width: 1)) : null,
       ),
       child: SafeArea(
         top: false,
-        child: NavigationBar(
-          selectedIndex: selectedIndex,
-          onDestinationSelected: onDestinationSelected,
-          backgroundColor: fp.surface,
-          elevation: 0,
-          destinations: destinations
-              .map(
-                (d) => NavigationDestination(
-                  icon: Icon(d.icon),
-                  selectedIcon: Icon(d.activeIcon),
-                  label: d.label,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              for (int i = 0; i < destinations.length; i++)
+                _CaBankNavPill(
+                  destination: destinations[i],
+                  selected: i == selectedIndex,
+                  onTap: () => onDestinationSelected(i),
                 ),
-              )
-              .toList(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CaBankNavPill extends StatelessWidget {
+  final FinPilotNavDestination destination;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _CaBankNavPill({
+    required this.destination,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fp = context.fpColors;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: EdgeInsets.symmetric(
+            horizontal: selected ? 14 : 12,
+            vertical: 9,
+          ),
+          decoration: BoxDecoration(
+            color: selected ? fp.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                selected ? destination.activeIcon : destination.icon,
+                size: 20,
+                color: selected ? Colors.white : fp.textMuted,
+              ),
+              if (selected) ...[
+                const SizedBox(width: 6),
+                Text(
+                  destination.label,
+                  style: FinPilotTypography.caption(Colors.white).copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

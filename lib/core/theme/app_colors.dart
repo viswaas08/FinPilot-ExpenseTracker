@@ -4,46 +4,46 @@ import 'package:expense_tracker/core/design_system/finpilot_colors.dart';
 /// Centralized color tokens aligned with the FINPILOT QUANTUM FINANCE DESIGN SYSTEM.
 /// New code should prefer `context.fpColors` for automatic light/dark adaptation.
 abstract class AppColors {
-  // Primary Emerald Brand Tokens
-  static const Color primary = Color(0xFF10B981);
-  static const Color primaryLightMode = Color(0xFF059669);
-  static const Color secondaryAccent = Color(0xFF34D399);
-  static const Color softAccentDark = Color(0xFFA7F3D0);
-  static const Color softAccentLight = Color(0xFFD1FAE5);
+  // CaBank / FinPay Primary Royal Indigo Brand Tokens
+  static const Color primary = Color(0xFF3629B7);
+  static const Color primaryLightMode = Color(0xFF3629B7);
+  static const Color secondaryAccent = Color(0xFF0890FE);
+  static const Color softAccentDark = Color(0xFF2A285B);
+  static const Color softAccentLight = Color(0xFFF2F1F9);
 
-  // Backward-compatible brand aliases mapped to FinPilot Quantum Emerald
+  // Backward-compatible brand aliases
   static const Color bluePrimary = primary;
-  static const Color blueHover = Color(0xFF059669);
+  static const Color blueHover = Color(0xFF2A1F9E);
   static const Color blueLight = secondaryAccent;
   static const Color blueSoft = softAccentLight;
   static const Color blueMuted = secondaryAccent;
-  static const Color blueDark = Color(0xFF047857);
+  static const Color blueDark = Color(0xFF1C1566);
 
   // Dark Mode Surfaces
-  static const Color background = Color(0xFF101820);
-  static const Color secondaryBackground = Color(0xFF141F29);
-  static const Color surface = Color(0xFF182630);
+  static const Color background = Color(0xFF0F1123);
+  static const Color secondaryBackground = Color(0xFF1A1D36);
+  static const Color surface = Color(0xFF171932);
   static const Color card = surface;
-  static const Color elevatedSurface = Color(0xFF20313C);
+  static const Color elevatedSurface = Color(0xFF222647);
 
   // Semantic Status
-  static const Color primaryVariant = secondaryAccent;
+  static const Color primaryVariant = Color(0xFF5B4FE9);
   static const Color secondary = secondaryAccent;
-  static const Color tertiary = Color(0xFFF59E0B);
-  static const Color success = Color(0xFF10B981);
-  static const Color warning = Color(0xFFF59E0B);
-  static const Color error = Color(0xFFF87171);
+  static const Color tertiary = Color(0xFFFFAF2A);
+  static const Color success = Color(0xFF4DC9A4);
+  static const Color warning = Color(0xFFFFAF2A);
+  static const Color error = Color(0xFFFF4267);
 
   // Dark Text & Borders
-  static const Color primaryText = Color(0xFFF1F5F9);
-  static const Color secondaryText = Color(0xFF94A3B8);
-  static const Color mutedText = Color(0xFF64748B);
-  static const Color border = Color(0xFF2B3A45);
+  static const Color primaryText = Color(0xFFF4F5FB);
+  static const Color secondaryText = Color(0xFF9CA0BA);
+  static const Color mutedText = Color(0xFF6E7391);
+  static const Color border = Color(0xFF2A2E52);
   static const Color divider = border;
 
   // Semantic Financial Aliases
-  static const Color income = Color(0xFF10B981);
-  static const Color expense = Color(0xFFF87171);
+  static const Color income = Color(0xFF3629B7);
+  static const Color expense = Color(0xFFFF4267);
 
   // Legacy aliases
   static const Color fintechBackground = background;
@@ -66,24 +66,24 @@ abstract class AppColors {
   static const Color darkBorder = border;
 
   // Light Mode Surfaces & Text
-  static const Color lightBackground = Color(0xFFF7F9FC);
-  static const Color lightSecondaryBackground = Color(0xFFF1F5F9);
+  static const Color lightBackground = Color(0xFFFFFFFF);
+  static const Color lightSecondaryBackground = Color(0xFFF2F1F9);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceVariant = Color(0xFFF1F5F9);
+  static const Color lightSurfaceVariant = Color(0xFFF2F1F9);
   static const Color lightCard = Color(0xFFFFFFFF);
-  static const Color lightTextPrimary = Color(0xFF17212B);
-  static const Color lightTextSecondary = Color(0xFF64748B);
-  static const Color lightTextMuted = Color(0xFF94A3B8);
-  static const Color lightBorder = Color(0xFFE2E8F0);
-  static const Color lightSuccess = Color(0xFF059669);
-  static const Color lightWarning = Color(0xFFD97706);
-  static const Color lightError = Color(0xFFDC2626);
+  static const Color lightTextPrimary = Color(0xFF343434);
+  static const Color lightTextSecondary = Color(0xFF898989);
+  static const Color lightTextMuted = Color(0xFF979797);
+  static const Color lightBorder = Color(0xFFE5E5EC);
+  static const Color lightSuccess = Color(0xFF4DC9A4);
+  static const Color lightWarning = Color(0xFFFFAF2A);
+  static const Color lightError = Color(0xFFFF4267);
 
   // Legacy Gold aliases mapped cleanly
   static const Color goldPrimary = primary;
   static const Color goldBright = secondaryAccent;
   static const Color goldLight = secondaryAccent;
-  static const Color goldDark = primaryLightMode;
+  static const Color goldDark = blueDark;
   static const Color goldAccent = secondaryAccent;
   static const Color goldMuted = secondaryAccent;
   static const Color goldBorder = border;
@@ -91,7 +91,7 @@ abstract class AppColors {
 
   // Subtle functional gradients (restrained usage)
   static const LinearGradient primaryGradient = LinearGradient(
-    colors: [Color(0xFF10B981), Color(0xFF059669)],
+    colors: [Color(0xFF3629B7), Color(0xFF5B4FE9)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );

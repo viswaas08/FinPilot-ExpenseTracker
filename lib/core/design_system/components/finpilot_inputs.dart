@@ -99,7 +99,7 @@ class FinPilotButton extends StatelessWidget {
         ),
         side: side,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
+          borderRadius: BorderRadius.circular(15),
         ),
       ),
       child: child,

@@ -145,6 +145,8 @@ class IncomeTrackerScreen extends ConsumerStatefulWidget {
 }
 
 class _IncomeTrackerScreenState extends ConsumerState<IncomeTrackerScreen> {
+  bool _showCardsTab = false;
+
   static const Map<String, List<String>> _accountOptions = {
     'Bank Account': ['HDFC Bank', 'SBI', 'ICICI Bank', 'Axis Bank', 'Kotak Bank'],
     'E-Wallet': ['PhonePe', 'Google Pay', 'Paytm', 'Amazon Pay'],
@@ -436,7 +438,41 @@ class _IncomeTrackerScreenState extends ConsumerState<IncomeTrackerScreen> {
                     ),
                   ],
                 ),
+                FinPilotSpacing.gap16,
+
+                // CaBank Account / Card Pill Toggle
+                Row(
+                  children: [
+                    Expanded(
+                      child: _CaBankPillTab(
+                        label: 'Account',
+                        selected: !_showCardsTab,
+                        onTap: () => setState(() => _showCardsTab = false),
+                      ),
+                    ),
+                    FinPilotSpacing.gap12,
+                    Expanded(
+                      child: _CaBankPillTab(
+                        label: 'Card',
+                        selected: _showCardsTab,
+                        onTap: () => setState(() => _showCardsTab = true),
+                      ),
+                    ),
+                  ],
+                ),
                 FinPilotSpacing.gap20,
+
+                if (_showCardsTab) ...[
+                  BalanceCard(
+                    netBalance: netBalance,
+                    totalIncome: totalIncome,
+                    totalExpense: totalExpense,
+                    savingsRate: totalIncome > 0
+                        ? (((totalIncome - totalExpense) / totalIncome) * 100).clamp(0.0, 100.0)
+                        : 0.0,
+                  ),
+                  FinPilotSpacing.gap20,
+                ],
 
                 // Total Income & Net Available Summary
                 FinPilotCard(
@@ -617,6 +653,41 @@ class _IncomeTrackerScreenState extends ConsumerState<IncomeTrackerScreen> {
                 FinPilotSpacing.gap40,
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CaBankPillTab extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _CaBankPillTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fp = context.fpColors;
+    return Material(
+      color: selected ? fp.primary : fp.secondaryBackground,
+      borderRadius: BorderRadius.circular(15),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(15),
+        child: Container(
+          height: 44,
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: FinPilotTypography.label(
+              selected ? Colors.white : fp.textPrimary,
+            ).copyWith(fontSize: 15, fontWeight: FontWeight.w600),
           ),
         ),
       ),

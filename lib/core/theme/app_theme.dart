@@ -89,30 +89,30 @@ abstract class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: fp.secondaryBackground,
+        fillColor: isDark ? fp.secondaryBackground : fp.surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: FinPilotSpacing.s16,
-          vertical: FinPilotSpacing.s16,
+          vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
-          borderSide: BorderSide(color: fp.border, width: 1),
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide(color: isDark ? fp.border : const Color(0xFFCBCBCB), width: 1),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
-          borderSide: BorderSide(color: fp.border, width: 1),
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide(color: isDark ? fp.border : const Color(0xFFCBCBCB), width: 1),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
-          borderSide: BorderSide(color: fp.primary, width: 2),
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide(color: fp.primary, width: 1.8),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
+          borderRadius: BorderRadius.circular(15),
           borderSide: BorderSide(color: fp.error, width: 1.5),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
-          borderSide: BorderSide(color: fp.error, width: 2),
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide(color: fp.error, width: 1.8),
         ),
         hintStyle: FinPilotTypography.bodySmall(fp.textMuted),
         labelStyle: FinPilotTypography.label(fp.textSecondary),
@@ -128,9 +128,9 @@ abstract class AppTheme {
             vertical: FinPilotSpacing.s12,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
+            borderRadius: BorderRadius.circular(15),
           ),
-          textStyle: FinPilotTypography.label(Colors.white).copyWith(fontSize: 14),
+          textStyle: FinPilotTypography.label(Colors.white).copyWith(fontSize: 15),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(

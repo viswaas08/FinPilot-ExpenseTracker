@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,38 +14,21 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
-  Timer? _cooldownTimer;
-  int _cooldownSeconds = 0;
+  bool _isSent = false;
 
   @override
   void dispose() {
-    _cooldownTimer?.cancel();
     _emailController.dispose();
     super.dispose();
   }
 
-  void _startCooldown([int seconds = 60]) {
-    setState(() => _cooldownSeconds = seconds);
-    _cooldownTimer?.cancel();
-    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) return;
-      if (_cooldownSeconds > 1) {
-        setState(() => _cooldownSeconds--);
-      } else {
-        timer.cancel();
-        setState(() => _cooldownSeconds = 0);
-      }
-    });
-  }
-
   Future<void> _handleReset() async {
-    if (_cooldownSeconds > 0) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    final success = await ref
-        .read(authControllerProvider.notifier)
-        .sendPasswordResetEmail(_emailController.text.trim());
+    final success = await ref.read(authControllerProvider.notifier).sendPasswordResetEmail(
+          _emailController.text.trim(),
+        );
     if (success && mounted) {
-      _startCooldown(60);
+      setState(() => _isSent = true);
     }
   }
 
@@ -55,103 +37,108 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     final authState = ref.watch(authControllerProvider);
     final fp = context.fpColors;
 
-    return Scaffold(
-      backgroundColor: fp.background,
-      body: SafeArea(
+    return CaBankHeaderScaffold(
+      title: 'Forgot password',
+      headerHeight: 108,
+      onBack: () => context.canPop() ? context.pop() : context.go('/login'),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         child: Center(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.all(context.horizontalPadding),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: FinPilotCard(
-                padding: const EdgeInsets.all(FinPilotSpacing.s24),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: _isSent
+                ? Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          IconButton(
-                            tooltip: 'Back',
-                            icon: Icon(Icons.arrow_back_rounded, color: fp.textPrimary),
-                            onPressed: () => context.pop(),
-                          ),
-                          FinPilotSpacing.gap8,
-                          Expanded(
-                            child: Text(
-                              'Reset password',
-                              style: FinPilotTypography.heading2(fp.textPrimary),
-                            ),
-                          ),
-                        ],
+                      const Center(
+                        child: CaBankIllustrationBadge(
+                          icon: Icons.mark_email_read_outlined,
+                          size: 148,
+                        ),
+                      ),
+                      FinPilotSpacing.gap24,
+                      Text(
+                        'Check your inbox',
+                        textAlign: TextAlign.center,
+                        style: FinPilotTypography.heading2(fp.primary),
                       ),
                       FinPilotSpacing.gap8,
                       Text(
-                        'Enter your account email and we will send a password reset link.',
+                        'We sent a password reset link to ${_emailController.text.trim()}.',
+                        textAlign: TextAlign.center,
                         style: FinPilotTypography.bodySmall(fp.textSecondary),
-                      ),
-                      FinPilotSpacing.gap20,
-                      if (authState.errorMessage != null) ...[
-                        Container(
-                          padding: const EdgeInsets.all(FinPilotSpacing.s12),
-                          decoration: BoxDecoration(
-                            color: fp.error.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
-                            border: Border.all(color: fp.error.withValues(alpha: 0.4)),
-                          ),
-                          child: Text(
-                            authState.errorMessage!,
-                            style: FinPilotTypography.bodySmall(fp.error),
-                          ),
-                        ),
-                        FinPilotSpacing.gap16,
-                      ],
-                      if (authState.successMessage != null) ...[
-                        Container(
-                          padding: const EdgeInsets.all(FinPilotSpacing.s12),
-                          decoration: BoxDecoration(
-                            color: fp.success.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
-                            border: Border.all(color: fp.success.withValues(alpha: 0.4)),
-                          ),
-                          child: Text(
-                            authState.successMessage!,
-                            style: FinPilotTypography.bodySmall(fp.success),
-                          ),
-                        ),
-                        FinPilotSpacing.gap16,
-                      ],
-                      FinPilotTextField(
-                        controller: _emailController,
-                        label: 'Email address',
-                        hintText: 'you@example.com',
-                        prefixIcon: Icons.email_outlined,
-                        keyboardType: TextInputType.emailAddress,
-                        validator: (val) {
-                          if (val == null || val.trim().isEmpty) {
-                            return 'Enter your email address.';
-                          }
-                          if (!val.contains('@')) {
-                            return 'Enter a valid email address.';
-                          }
-                          return null;
-                        },
                       ),
                       FinPilotSpacing.gap24,
                       FinPilotButton(
-                        label: _cooldownSeconds > 0
-                            ? 'Resend in ${_cooldownSeconds}s'
-                            : 'Send Reset Link',
+                        label: 'Back to Sign in',
                         expand: true,
-                        isLoading: authState.isLoading,
-                        onPressed: _cooldownSeconds > 0 ? null : _handleReset,
+                        onPressed: () => context.go('/login'),
                       ),
                     ],
+                  )
+                : Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Reset Password',
+                          style: FinPilotTypography.heading1(fp.primary).copyWith(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        FinPilotSpacing.gap4,
+                        Text(
+                          'Enter your email address to receive a password reset link.',
+                          style: FinPilotTypography.bodySmall(fp.textPrimary),
+                        ),
+                        FinPilotSpacing.gap24,
+                        const Center(
+                          child: CaBankIllustrationBadge(
+                            icon: Icons.key_rounded,
+                            size: 144,
+                          ),
+                        ),
+                        FinPilotSpacing.gap24,
+                        if (authState.errorMessage != null) ...[
+                          Container(
+                            padding: const EdgeInsets.all(FinPilotSpacing.s12),
+                            decoration: BoxDecoration(
+                              color: fp.error.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(15),
+                              border: Border.all(color: fp.error.withValues(alpha: 0.3)),
+                            ),
+                            child: Text(
+                              authState.errorMessage!,
+                              style: FinPilotTypography.bodySmall(fp.error),
+                            ),
+                          ),
+                          FinPilotSpacing.gap16,
+                        ],
+                        FinPilotTextField(
+                          controller: _emailController,
+                          hintText: 'Email address',
+                          prefixIcon: Icons.mail_outline_rounded,
+                          keyboardType: TextInputType.emailAddress,
+                          validator: (val) {
+                            if (val == null || val.trim().isEmpty) {
+                              return 'Enter your email address.';
+                            }
+                            if (!val.contains('@')) return 'Enter a valid email address.';
+                            return null;
+                          },
+                        ),
+                        FinPilotSpacing.gap24,
+                        FinPilotButton(
+                          label: 'Send Reset Link',
+                          expand: true,
+                          isLoading: authState.isLoading,
+                          onPressed: _handleReset,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ),
-            ),
           ),
         ),
       ),

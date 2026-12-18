@@ -65,8 +65,9 @@ class FinPilotCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fp = context.fpColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = backgroundColor ?? fp.surface;
-    final border = borderColor ?? fp.border;
+    final border = borderColor ?? (isDark ? fp.border : Colors.transparent);
 
     final content = Container(
       padding: padding ?? FinPilotSpacing.cardPadding,
@@ -74,6 +75,15 @@ class FinPilotCard extends StatelessWidget {
         color: bg,
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: border, width: 1),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: const Color(0xFF3629B7).withValues(alpha: 0.06),
+                  blurRadius: 24,
+                  offset: const Offset(0, 6),
+                ),
+              ],
       ),
       child: child,
     );
@@ -200,67 +210,165 @@ class BalanceCard extends StatelessWidget {
     final fp = context.fpColors;
     final isPositive = netBalance >= 0;
 
-    return FinPilotCard(
-      backgroundColor: fp.surface,
-      borderColor: fp.primary.withValues(alpha: 0.35),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'TOTAL NET BALANCE',
-                      style: FinPilotTypography.caption(fp.textSecondary).copyWith(
-                        letterSpacing: 0.8,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    FinPilotSpacing.gap8,
-                    FinancialAmountText(
-                      amount: netBalance,
-                      fontSize: 32,
-                      color: isPositive ? fp.textPrimary : fp.error,
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: FinPilotSpacing.s12,
-                  vertical: FinPilotSpacing.s8,
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // CaBank 3D Layered Virtual Card
+        Stack(
+          alignment: Alignment.bottomCenter,
+          clipBehavior: Clip.none,
+          children: [
+            // Bottom stacked indigo card peek
+            Positioned(
+              left: 24,
+              right: 24,
+              bottom: -10,
+              child: Container(
+                height: 28,
                 decoration: BoxDecoration(
-                  color: (isPositive ? fp.success : fp.error).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(FinPilotSpacing.radiusPill),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      isPositive ? Icons.trending_up_rounded : Icons.trending_down_rounded,
-                      size: 16,
-                      color: isPositive ? fp.success : fp.error,
-                    ),
-                    FinPilotSpacing.gap4,
-                    Text(
-                      '${savingsRate.toStringAsFixed(1)}% saved',
-                      style: FinPilotTypography.label(
-                        isPositive ? fp.success : fp.error,
-                      ),
-                    ),
-                  ],
+                  color: const Color(0xFF5655D2),
+                  borderRadius: BorderRadius.circular(18),
                 ),
               ),
-            ],
-          ),
-          FinPilotSpacing.gap20,
-          Divider(color: fp.border, height: 1),
-          FinPilotSpacing.gap16,
-          Wrap(
+            ),
+            // Middle stacked coral card peek
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: -5,
+              child: Container(
+                height: 28,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFF4267),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+              ),
+            ),
+            // Main Deep Navy -> Azure Virtual Card
+            Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: const Color(0xFF1C1566),
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF1C1566).withValues(alpha: 0.28),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                children: [
+                  // Azure right-side wave
+                  Positioned(
+                    right: -30,
+                    top: -30,
+                    bottom: -30,
+                    width: 170,
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF0D6EFD),
+                        borderRadius: BorderRadius.horizontal(
+                          left: Radius.elliptical(140, 220),
+                        ),
+                      ),
+                    ),
+                  ),
+                  // Soft sky-blue top-right circle
+                  Positioned(
+                    right: -24,
+                    top: -36,
+                    child: Container(
+                      width: 132,
+                      height: 132,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF3CA3FA),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                  // Card Content
+                  Padding(
+                    padding: const EdgeInsets.all(FinPilotSpacing.s24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'FinPilot Wallet',
+                              style: FinPilotTypography.heading3(Colors.white).copyWith(
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: FinPilotSpacing.s12,
+                                vertical: FinPilotSpacing.s4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(FinPilotSpacing.radiusPill),
+                              ),
+                              child: Text(
+                                '${savingsRate.toStringAsFixed(1)}% saved',
+                                style: FinPilotTypography.caption(Colors.white).copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        FinPilotSpacing.gap16,
+                        Text(
+                          'All Linked Accounts',
+                          style: FinPilotTypography.bodySmall(Colors.white.withValues(alpha: 0.85)),
+                        ),
+                        FinPilotSpacing.gap4,
+                        Text(
+                          '4756  ••••  ••••  9018',
+                          style: FinPilotTypography.body(Colors.white.withValues(alpha: 0.92)).copyWith(
+                            letterSpacing: 1.4,
+                          ),
+                        ),
+                        FinPilotSpacing.gap16,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Expanded(
+                              child: FinancialAmountText(
+                                amount: netBalance,
+                                fontSize: 28,
+                                color: isPositive ? Colors.white : const Color(0xFFFFB4C2),
+                              ),
+                            ),
+                            Text(
+                              'FINPAY',
+                              style: FinPilotTypography.heading3(Colors.white).copyWith(
+                                fontStyle: FontStyle.italic,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.0,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        FinPilotSpacing.gap20,
+        // Compact Income / Expense summary row
+        FinPilotCard(
+          padding: FinPilotSpacing.compactCardPadding,
+          child: Wrap(
             spacing: FinPilotSpacing.s24,
             runSpacing: FinPilotSpacing.s12,
             children: [
@@ -278,8 +386,8 @@ class BalanceCard extends StatelessWidget {
               ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
