@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:expense_tracker/core/config/feature_flags_provider.dart';
 import 'package:expense_tracker/core/design_system/finpilot_ui.dart';
 import 'package:expense_tracker/core/utils/date_formatter.dart';
 import 'package:expense_tracker/features/expenses/presentation/controllers/expense_controller.dart';
@@ -62,6 +63,40 @@ class _GoogleSheetsScreenState extends ConsumerState<GoogleSheetsScreen> {
   @override
   Widget build(BuildContext context) {
     final fp = context.fpColors;
+    final flags = ref.watch(featureFlagsProvider);
+
+    if (!flags.sheetsEnabled) {
+      return Center(
+        child: ResponsiveContainer(
+          maxWidth: 560,
+          child: FinPilotCard(
+            padding: const EdgeInsets.all(FinPilotSpacing.s24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CaBankIllustrationBadge(
+                  icon: Icons.lock_outline_rounded,
+                  size: 132,
+                ),
+                FinPilotSpacing.gap20,
+                Text(
+                  'Google Sheets Disabled',
+                  textAlign: TextAlign.center,
+                  style: FinPilotTypography.heading2(fp.textPrimary),
+                ),
+                FinPilotSpacing.gap8,
+                Text(
+                  'Google Sheets sync and CSV spreadsheet exports are currently disabled by the administrator and can be enabled in the Admin Panel.',
+                  textAlign: TextAlign.center,
+                  style: FinPilotTypography.bodySmall(fp.textSecondary),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     final state = ref.watch(googleSheetsControllerProvider);
     final controller = ref.read(googleSheetsControllerProvider.notifier);
     final config = state.config;

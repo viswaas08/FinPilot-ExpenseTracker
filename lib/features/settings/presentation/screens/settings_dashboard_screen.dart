@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:expense_tracker/core/presentation/widgets/liquid_glass_card.dart';
 import 'package:expense_tracker/core/services/biometric_service.dart';
+import 'package:expense_tracker/core/config/feature_flags_provider.dart';
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/theme/theme_provider.dart';
 import 'package:expense_tracker/features/auth/presentation/controllers/auth_controller.dart';
@@ -368,6 +369,7 @@ class SettingsDashboardScreen extends ConsumerWidget {
               lastBackupDate: prefs.lastBackupDate,
               isBackingUp: settingsState.isBackingUp,
               isExporting: settingsState.isExporting,
+              exportsEnabled: ref.watch(featureFlagsProvider).exportsEnabled,
               onBackup: () => controller.triggerBackup(),
               onExport: () => controller.exportData(),
             ),

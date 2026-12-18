@@ -386,6 +386,8 @@ class _IncomeTrackerScreenState extends ConsumerState<IncomeTrackerScreen> {
   @override
   Widget build(BuildContext context) {
     final fp = context.fpColors;
+    final authUser = ref.watch(authControllerProvider).user;
+    final ownerName = authUser?.displayName ?? authUser?.email ?? 'FinPilot User';
     final expenseState = ref.watch(expenseControllerProvider);
     final allExpenses = expenseState.expenses;
     final incomeList = allExpenses.where((e) => e.isIncome).toList();
@@ -472,6 +474,18 @@ class _IncomeTrackerScreenState extends ConsumerState<IncomeTrackerScreen> {
                     savingsRate: totalIncome > 0
                         ? (((totalIncome - totalExpense) / totalIncome) * 100).clamp(0.0, 100.0)
                         : 0.0,
+                    ownerName: ownerName,
+                    accounts: accountBalances
+                        .map(
+                          (acc) => WalletAccountSlide(
+                            accountName: acc.accountName,
+                            accountType: acc.accountType,
+                            balance: acc.balance,
+                            totalIncome: acc.totalIncome,
+                            totalExpense: acc.totalExpense,
+                          ),
+                        )
+                        .toList(),
                   ),
                   FinPilotSpacing.gap20,
                 ],
@@ -594,7 +608,9 @@ class _IncomeTrackerScreenState extends ConsumerState<IncomeTrackerScreen> {
                             ),
                             FinPilotSpacing.gap12,
                             Text(
-                              'Available Balance',
+                              '$ownerName • Available Balance',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: FinPilotTypography.caption(fp.textSecondary),
                             ),
                             FinPilotSpacing.gap4,

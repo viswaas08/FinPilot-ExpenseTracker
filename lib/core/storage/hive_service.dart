@@ -289,6 +289,17 @@ class HiveService {
     await _settingsBox.clear();
     await _syncLogsBox.clear();
   }
+
+  // Feature Flags (managed by Admin Panel)
+  Future<void> saveFeatureFlags(Map<String, dynamic> flags) async {
+    await _settingsBox.put('feature_flags', flags);
+  }
+
+  Map<String, dynamic>? getFeatureFlags() {
+    final raw = _settingsBox.get('feature_flags');
+    if (raw == null) return null;
+    return _deepConvertMap(raw);
+  }
 }
 
 final hiveServiceProvider = Provider<HiveService>((ref) {

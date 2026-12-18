@@ -31,14 +31,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           _passwordController.text.trim(),
         );
     if (success && mounted) {
-      context.go('/home');
+      final isAdmin = ref.read(authControllerProvider).isAdmin;
+      context.go(isAdmin ? '/admin' : '/home');
     }
   }
 
   Future<void> _handleGoogleLogin() async {
     final success = await ref.read(authControllerProvider.notifier).signInWithGoogle();
     if (success && mounted) {
-      context.go('/home');
+      final isAdmin = ref.read(authControllerProvider).isAdmin;
+      context.go(isAdmin ? '/admin' : '/home');
     }
   }
 
@@ -108,14 +110,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ],
                   FinPilotTextField(
                     controller: _emailController,
-                    hintText: 'Email address',
+                    hintText: 'Email or username',
                     prefixIcon: Icons.mail_outline_rounded,
                     keyboardType: TextInputType.emailAddress,
                     validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Enter your email address.';
+                      final trimmed = value?.trim() ?? '';
+                      if (trimmed.isEmpty) {
+                        return 'Enter your email or username.';
                       }
-                      if (!value.contains('@')) {
+                      if (trimmed.toLowerCase() != 'admin' && !trimmed.contains('@')) {
                         return 'Enter a valid email address.';
                       }
                       return null;

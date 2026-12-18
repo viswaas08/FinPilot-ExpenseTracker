@@ -44,6 +44,28 @@ class PersonalFinanceDashboardScreen extends ConsumerWidget {
     final activeGoals = goalsState.goals.take(3).toList();
     final upcomingRecurring = recurringState.upcomingPayments.take(3).toList();
 
+    // Build per-account slides for swipeable BalanceCard
+    final Map<String, WalletAccountSlide> accountMap = {};
+    for (final tx in expenseState.expenses) {
+      final type = tx.accountType.trim().isNotEmpty ? tx.accountType.trim() : 'Bank Account';
+      final name = tx.accountSubType.trim().isNotEmpty
+          ? tx.accountSubType.trim()
+          : (type == 'Cash' ? 'Physical Cash' : 'Primary Account');
+      final key = '$type::$name';
+      final prev = accountMap[key];
+      final inc = (prev?.totalIncome ?? 0.0) + (tx.isIncome ? tx.amount : 0.0);
+      final exp = (prev?.totalExpense ?? 0.0) + (tx.isIncome ? 0.0 : tx.amount);
+      accountMap[key] = WalletAccountSlide(
+        accountName: name,
+        accountType: type,
+        balance: inc - exp,
+        totalIncome: inc,
+        totalExpense: exp,
+      );
+    }
+    final accountSlides = accountMap.values.toList()
+      ..sort((a, b) => b.balance.compareTo(a.balance));
+
     return ResponsiveLayout(
       builder: (context, tier, constraints) {
         final isDesktop = tier == ScreenTier.compactDesktop || tier == ScreenTier.largeDesktop;
@@ -95,12 +117,14 @@ class PersonalFinanceDashboardScreen extends ConsumerWidget {
                 FinPilotSpacing.gap24,
               ],
 
-              // 1. Hero 3D Layered Balance Card
+              // 1. Hero 3D Layered Swipeable Balance Card
               BalanceCard(
                 netBalance: netBalance,
                 totalIncome: totalIncome,
                 totalExpense: totalExpense,
                 savingsRate: savingsRate,
+                ownerName: userName,
+                accounts: accountSlides,
                 onAddExpense: () => context.push('/add-expense'),
               ),
               FinPilotSpacing.gap20,

@@ -188,12 +188,32 @@ class FinancialMetricCard extends StatelessWidget {
   }
 }
 
-/// Primary hero balance card displaying Net Balance, Income, and Expense summary.
-class BalanceCard extends StatelessWidget {
+/// Represents a single account slide in [BalanceCard].
+class WalletAccountSlide {
+  final String accountName;
+  final String accountType;
+  final double balance;
+  final double totalIncome;
+  final double totalExpense;
+
+  const WalletAccountSlide({
+    required this.accountName,
+    required this.accountType,
+    required this.balance,
+    required this.totalIncome,
+    required this.totalExpense,
+  });
+}
+
+/// Primary hero balance card displaying swipeable Net Balance, Linked Account
+/// balances with owner username, Income, and Expense summary.
+class BalanceCard extends StatefulWidget {
   final double netBalance;
   final double totalIncome;
   final double totalExpense;
   final double savingsRate;
+  final String ownerName;
+  final List<WalletAccountSlide> accounts;
   final VoidCallback? onAddExpense;
 
   const BalanceCard({
@@ -202,23 +222,52 @@ class BalanceCard extends StatelessWidget {
     required this.totalIncome,
     required this.totalExpense,
     required this.savingsRate,
+    this.ownerName = 'FinPilot User',
+    this.accounts = const [],
     this.onAddExpense,
   });
 
   @override
+  State<BalanceCard> createState() => _BalanceCardState();
+}
+
+class _BalanceCardState extends State<BalanceCard> {
+  final PageController _pageController = PageController();
+  int _currentIndex = 0;
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  List<WalletAccountSlide> get _slides {
+    final allSlide = WalletAccountSlide(
+      accountName: 'All Linked Accounts',
+      accountType: 'Portfolio',
+      balance: widget.netBalance,
+      totalIncome: widget.totalIncome,
+      totalExpense: widget.totalExpense,
+    );
+    return [allSlide, ...widget.accounts];
+  }
+
+  @override
   Widget build(BuildContext context) {
     final fp = context.fpColors;
-    final isPositive = netBalance >= 0;
+    final slides = _slides;
+    final safeIndex = _currentIndex.clamp(0, slides.length - 1);
+    final activeSlide = slides[safeIndex];
+    final isPositive = activeSlide.balance >= 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // CaBank 3D Layered Virtual Card
+        // CaBank 3D Layered Swipeable Virtual Card
         Stack(
           alignment: Alignment.bottomCenter,
           clipBehavior: Clip.none,
           children: [
-            // Bottom stacked indigo card peek
             Positioned(
               left: 24,
               right: 24,
@@ -231,7 +280,6 @@ class BalanceCard extends StatelessWidget {
                 ),
               ),
             ),
-            // Middle stacked coral card peek
             Positioned(
               left: 12,
               right: 12,
@@ -244,8 +292,8 @@ class BalanceCard extends StatelessWidget {
                 ),
               ),
             ),
-            // Main Deep Navy -> Azure Virtual Card
             Container(
+              height: 204,
               width: double.infinity,
               decoration: BoxDecoration(
                 color: const Color(0xFF1C1566),
@@ -261,7 +309,6 @@ class BalanceCard extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: Stack(
                 children: [
-                  // Azure right-side wave
                   Positioned(
                     right: -30,
                     top: -30,
@@ -276,7 +323,6 @@ class BalanceCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  // Soft sky-blue top-right circle
                   Positioned(
                     right: -24,
                     top: -36,
@@ -289,100 +335,174 @@ class BalanceCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  // Card Content
-                  Padding(
-                    padding: const EdgeInsets.all(FinPilotSpacing.s24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                  PageView.builder(
+                    controller: _pageController,
+                    itemCount: slides.length,
+                    onPageChanged: (idx) => setState(() => _currentIndex = idx),
+                    itemBuilder: (context, index) {
+                      final slide = slides[index];
+                      final slidePositive = slide.balance >= 0;
+                      return Padding(
+                        padding: const EdgeInsets.all(FinPilotSpacing.s20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'FinPilot Wallet',
-                              style: FinPilotTypography.heading3(Colors.white).copyWith(
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: FinPilotSpacing.s12,
-                                vertical: FinPilotSpacing.s4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(FinPilotSpacing.radiusPill),
-                              ),
-                              child: Text(
-                                '${savingsRate.toStringAsFixed(1)}% saved',
-                                style: FinPilotTypography.caption(Colors.white).copyWith(
-                                  fontWeight: FontWeight.w700,
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        widget.ownerName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: FinPilotTypography.heading3(Colors.white).copyWith(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${slide.accountName} • ${slide.accountType}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: FinPilotTypography.caption(
+                                          Colors.white.withValues(alpha: 0.85),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: FinPilotSpacing.s12,
+                                    vertical: FinPilotSpacing.s4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(FinPilotSpacing.radiusPill),
+                                  ),
+                                  child: Text(
+                                    index == 0
+                                        ? '${widget.savingsRate.toStringAsFixed(1)}% saved'
+                                        : '$index/${slides.length - 1}',
+                                    style: FinPilotTypography.caption(Colors.white).copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '4756  ••••  ••••  9018',
+                                  style: FinPilotTypography.body(
+                                    Colors.white.withValues(alpha: 0.9),
+                                  ).copyWith(letterSpacing: 1.4, fontSize: 13),
+                                ),
+                                FinPilotSpacing.gap4,
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Expanded(
+                                      child: FinancialAmountText(
+                                        amount: slide.balance,
+                                        fontSize: 28,
+                                        color: slidePositive
+                                            ? Colors.white
+                                            : const Color(0xFFFFB4C2),
+                                      ),
+                                    ),
+                                    Text(
+                                      'FINPAY',
+                                      style: FinPilotTypography.heading3(Colors.white).copyWith(
+                                        fontStyle: FontStyle.italic,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 1.0,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                        FinPilotSpacing.gap16,
-                        Text(
-                          'All Linked Accounts',
-                          style: FinPilotTypography.bodySmall(Colors.white.withValues(alpha: 0.85)),
-                        ),
-                        FinPilotSpacing.gap4,
-                        Text(
-                          '4756  ••••  ••••  9018',
-                          style: FinPilotTypography.body(Colors.white.withValues(alpha: 0.92)).copyWith(
-                            letterSpacing: 1.4,
-                          ),
-                        ),
-                        FinPilotSpacing.gap16,
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Expanded(
-                              child: FinancialAmountText(
-                                amount: netBalance,
-                                fontSize: 28,
-                                color: isPositive ? Colors.white : const Color(0xFFFFB4C2),
-                              ),
-                            ),
-                            Text(
-                              'FINPAY',
-                              style: FinPilotTypography.heading3(Colors.white).copyWith(
-                                fontStyle: FontStyle.italic,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.0,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                 ],
               ),
             ),
           ],
         ),
-        FinPilotSpacing.gap20,
-        // Compact Income / Expense summary row
+        if (slides.length > 1) ...[
+          FinPilotSpacing.gap16,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Previous account',
+                icon: Icon(Icons.chevron_left_rounded, color: fp.textSecondary, size: 20),
+                onPressed: safeIndex > 0
+                    ? () => _pageController.previousPage(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                        )
+                    : null,
+              ),
+              for (int i = 0; i < slides.length; i++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: i == safeIndex ? 18 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: i == safeIndex ? fp.primary : fp.border,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Next account',
+                icon: Icon(Icons.chevron_right_rounded, color: fp.textSecondary, size: 20),
+                onPressed: safeIndex < slides.length - 1
+                    ? () => _pageController.nextPage(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                        )
+                    : null,
+              ),
+            ],
+          ),
+        ] else
+          FinPilotSpacing.gap20,
+        // Compact Income / Expense summary row for active account slide
         FinPilotCard(
           padding: FinPilotSpacing.compactCardPadding,
-          child: Wrap(
-            spacing: FinPilotSpacing.s24,
-            runSpacing: FinPilotSpacing.s12,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _MiniFlowStat(
-                label: 'Total Income',
-                amount: totalIncome,
-                icon: Icons.arrow_downward_rounded,
-                color: fp.income,
+              Expanded(
+                child: _MiniFlowStat(
+                  label: safeIndex == 0 ? 'Total Income' : '${activeSlide.accountName} In',
+                  amount: activeSlide.totalIncome,
+                  icon: Icons.arrow_downward_rounded,
+                  color: fp.income,
+                ),
               ),
-              _MiniFlowStat(
-                label: 'Total Expenses',
-                amount: totalExpense,
-                icon: Icons.arrow_upward_rounded,
-                color: fp.expense,
+              FinPilotSpacing.gap12,
+              Expanded(
+                child: _MiniFlowStat(
+                  label: safeIndex == 0 ? 'Total Expenses' : '${activeSlide.accountName} Out',
+                  amount: activeSlide.totalExpense,
+                  icon: Icons.arrow_upward_rounded,
+                  color: isPositive ? fp.expense : fp.error,
+                ),
               ),
             ],
           ),

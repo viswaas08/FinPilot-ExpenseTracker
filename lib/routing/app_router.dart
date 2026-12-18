@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:expense_tracker/features/admin/presentation/screens/admin_panel_screen.dart';
 import 'package:expense_tracker/features/ai_insights/presentation/screens/ai_insights_screen.dart';
 import 'package:expense_tracker/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:expense_tracker/features/auth/presentation/screens/forgot_password_screen.dart';
@@ -31,6 +32,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: '/home',
     redirect: (BuildContext context, GoRouterState state) {
       final isAuthenticated = authState.isAuthenticated;
+      final isAdmin = authState.isAdmin;
       final isLoggingIn = state.matchedLocation == '/login' ||
           state.matchedLocation == '/register' ||
           state.matchedLocation == '/forgot-password';
@@ -39,13 +41,31 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '/login';
       }
 
+      if (isAdmin && state.matchedLocation != '/admin') {
+        return '/admin';
+      }
+
+      if (!isAdmin && state.matchedLocation == '/admin') {
+        return isAuthenticated ? '/home' : '/login';
+      }
+
       if (isAuthenticated && isLoggingIn) {
-        return '/home';
+        return isAdmin ? '/admin' : '/home';
       }
 
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/admin',
+        pageBuilder: (context, state) => CustomTransitionPage(
+          key: state.pageKey,
+          child: const AdminPanelScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return FadeTransition(opacity: animation, child: child);
+          },
+        ),
+      ),
       GoRoute(
         path: '/login',
         pageBuilder: (context, state) => CustomTransitionPage(

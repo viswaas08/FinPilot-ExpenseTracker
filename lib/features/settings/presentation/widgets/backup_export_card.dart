@@ -7,6 +7,7 @@ class BackupExportCard extends StatelessWidget {
   final DateTime? lastBackupDate;
   final bool isBackingUp;
   final bool isExporting;
+  final bool exportsEnabled;
   final VoidCallback onBackup;
   final VoidCallback onExport;
 
@@ -15,6 +16,7 @@ class BackupExportCard extends StatelessWidget {
     this.lastBackupDate,
     required this.isBackingUp,
     required this.isExporting,
+    this.exportsEnabled = false,
     required this.onBackup,
     required this.onExport,
   });
@@ -65,29 +67,31 @@ class BackupExportCard extends StatelessWidget {
             children: [
               Expanded(
                 child: GestureDetector(
-                  onTap: isBackingUp ? null : onBackup,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-                    ),
-                    child: Center(
-                      child: isBackingUp
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppColors.primary,
-                              ),
-                            )
-                          : const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.backup_rounded, color: AppColors.primary, size: 18),
-                                SizedBox(width: 6),
+                  onTap: (!exportsEnabled || isBackingUp) ? null : onBackup,
+                  child: Opacity(
+                    opacity: exportsEnabled ? 1.0 : 0.45,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                      ),
+                      child: Center(
+                        child: isBackingUp
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.primary,
+                                ),
+                              )
+                            : const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.backup_rounded, color: AppColors.primary, size: 18),
+                                  SizedBox(width: 6),
                                 Text(
                                   'Backup Now',
                                   style: TextStyle(
@@ -96,8 +100,9 @@ class BackupExportCard extends StatelessWidget {
                                     fontSize: 12,
                                   ),
                                 ),
-                              ],
-                            ),
+                                ],
+                              ),
+                      ),
                     ),
                   ),
                 ),
@@ -105,45 +110,55 @@ class BackupExportCard extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: GestureDetector(
-                  onTap: isExporting ? null : onExport,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                    decoration: BoxDecoration(
-                      color: AppColors.income.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.income.withValues(alpha: 0.3)),
-                    ),
-                    child: Center(
-                      child: isExporting
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppColors.income,
-                              ),
-                            )
-                          : const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.file_download_rounded, color: AppColors.income, size: 18),
-                                SizedBox(width: 6),
-                                Text(
-                                  'Export JSON',
-                                  style: TextStyle(
-                                    color: AppColors.income,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 12,
-                                  ),
+                  onTap: (!exportsEnabled || isExporting) ? null : onExport,
+                  child: Opacity(
+                    opacity: exportsEnabled ? 1.0 : 0.45,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      decoration: BoxDecoration(
+                        color: AppColors.income.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.income.withValues(alpha: 0.3)),
+                      ),
+                      child: Center(
+                        child: isExporting
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.income,
                                 ),
-                              ],
-                            ),
+                              )
+                            : const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.file_download_rounded, color: AppColors.income, size: 18),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    'Export JSON',
+                                    style: TextStyle(
+                                      color: AppColors.income,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ],
           ),
+          if (!exportsEnabled) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Backup & Export options are currently disabled by Administrator (enable via Admin Panel).',
+              style: TextStyle(fontSize: 11, color: subTextColor),
+            ),
+          ],
         ],
       ),
     );
