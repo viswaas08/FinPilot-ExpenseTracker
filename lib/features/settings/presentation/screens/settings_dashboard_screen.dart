@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:expense_tracker/core/presentation/widgets/liquid_glass_card.dart';
 import 'package:expense_tracker/core/services/biometric_service.dart';
 import 'package:expense_tracker/core/theme/app_colors.dart';
+import 'package:expense_tracker/core/theme/theme_provider.dart';
 import 'package:expense_tracker/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:expense_tracker/features/settings/presentation/controllers/settings_controller.dart';
 import 'package:expense_tracker/features/settings/presentation/screens/currency_picker_screen.dart';
@@ -207,7 +208,13 @@ class SettingsDashboardScreen extends ConsumerWidget {
             // 3. Appearance & Theme Selector
             AppearanceThemeCard(
               activeThemeMode: prefs.themeMode,
-              onThemeChanged: (mode) => controller.updateThemeMode(mode),
+              onThemeChanged: (mode) {
+                controller.updateThemeMode(mode);
+                final mapped = mode == 'dark'
+                    ? ThemeMode.dark
+                    : (mode == 'system' ? ThemeMode.system : ThemeMode.light);
+                ref.read(themeProvider.notifier).setThemeMode(mapped);
+              },
             ),
             const SizedBox(height: 18),
 

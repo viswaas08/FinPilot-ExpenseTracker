@@ -111,13 +111,13 @@ class _TransactionTileBase extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 42,
-            height: 42,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
-              color: badgeColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
+              color: badgeColor,
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, size: 20, color: badgeColor),
+            child: Icon(icon, size: 20, color: Colors.white),
           ),
           FinPilotSpacing.gap12,
           Expanded(

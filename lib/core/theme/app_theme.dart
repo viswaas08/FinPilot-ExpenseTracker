@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:expense_tracker/core/design_system/finpilot_colors.dart';
 import 'package:expense_tracker/core/design_system/finpilot_spacing.dart';
 import 'package:expense_tracker/core/design_system/finpilot_typography.dart';
@@ -25,7 +26,9 @@ abstract class AppTheme {
       outline: fp.border,
     );
 
-    final baseTextTheme = isDark ? ThemeData.dark().textTheme : ThemeData.light().textTheme;
+    final baseTextTheme = GoogleFonts.poppinsTextTheme(
+      isDark ? ThemeData.dark().textTheme : ThemeData.light().textTheme,
+    );
 
     return ThemeData(
       useMaterial3: true,

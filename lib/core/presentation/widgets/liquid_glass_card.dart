@@ -42,21 +42,23 @@ class _LiquidGlassCardState extends State<LiquidGlassCard> {
     final isDark = theme.brightness == Brightness.dark;
 
     final defaultSurfaceColor = isDark
-        ? (_isHovered ? const Color(0xFF1E293B) : const Color(0xFF111C30))
+        ? (_isHovered ? const Color(0xFF222647) : AppColors.darkSurface)
         : (_isHovered ? AppColors.lightSurfaceVariant : AppColors.lightSurface);
 
     final borderStroke = widget.borderColor ??
         (_isHovered
             ? AppColors.primary.withValues(alpha: 0.5)
-            : (isDark ? const Color(0xFF263346) : AppColors.lightBorder));
+            : (isDark ? AppColors.darkBorder : Colors.transparent));
 
     final defaultShadows = widget.shadows ??
         [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
-            blurRadius: _isHovered ? 12 : 6,
+            color: isDark
+                ? Colors.black.withValues(alpha: 0.28)
+                : const Color(0xFF3629B7).withValues(alpha: 0.06),
+            blurRadius: _isHovered ? 24 : 20,
             spreadRadius: 0,
-            offset: const Offset(0, 4),
+            offset: const Offset(0, 6),
           ),
         ];
 

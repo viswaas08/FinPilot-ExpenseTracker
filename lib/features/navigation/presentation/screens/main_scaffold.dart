@@ -149,31 +149,33 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
 
         return Scaffold(
           backgroundColor: fp.background,
-          appBar: FinPilotAppBar(
-            title: isMobile ? 'FinPilot' : pageTitle,
-            leading: isMobile
-                ? Container(
-                    padding: const EdgeInsets.all(FinPilotSpacing.s8),
-                    decoration: BoxDecoration(
-                      color: fp.primary,
-                      borderRadius: BorderRadius.circular(FinPilotSpacing.radiusSm),
-                    ),
-                    child: const Icon(
-                      Icons.account_balance_wallet_rounded,
-                      size: 18,
-                      color: Colors.white,
-                    ),
-                  )
-                : null,
-            onSyncTap: () {
-              if (_selectedIndex != 1) {
-                _onItemTapped(1);
-              } else {
-                sheetsController.syncNow();
-              }
-            },
-            actions: topActions,
-          ),
+          appBar: (isMobile && _selectedIndex == 0)
+              ? null
+              : FinPilotAppBar(
+                  title: isMobile ? 'FinPilot' : pageTitle,
+                  leading: isMobile
+                      ? Container(
+                          padding: const EdgeInsets.all(FinPilotSpacing.s8),
+                          decoration: BoxDecoration(
+                            color: fp.primary,
+                            borderRadius: BorderRadius.circular(FinPilotSpacing.radiusSm),
+                          ),
+                          child: const Icon(
+                            Icons.account_balance_wallet_rounded,
+                            size: 18,
+                            color: Colors.white,
+                          ),
+                        )
+                      : null,
+                  onSyncTap: () {
+                    if (_selectedIndex != 1) {
+                      _onItemTapped(1);
+                    } else {
+                      sheetsController.syncNow();
+                    }
+                  },
+                  actions: topActions,
+                ),
           body: Row(
             children: [
               if (isDesktop)

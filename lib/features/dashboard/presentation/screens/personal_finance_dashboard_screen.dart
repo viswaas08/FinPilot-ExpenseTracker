@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:expense_tracker/core/design_system/finpilot_ui.dart';
+import 'package:expense_tracker/core/theme/theme_provider.dart';
 import 'package:expense_tracker/core/utils/currency_formatter.dart';
 import 'package:expense_tracker/core/utils/date_formatter.dart';
 import 'package:expense_tracker/features/auth/presentation/controllers/auth_controller.dart';
@@ -204,62 +205,89 @@ class PersonalFinanceDashboardScreen extends ConsumerWidget {
         // Mobile & Tablet: Signature CaBank #3629B7 header + curved white sheet
         return Container(
           color: const Color(0xFF3629B7),
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 22,
-                        backgroundColor: Colors.white.withValues(alpha: 0.2),
-                        child: Text(
-                          userName.isNotEmpty ? userName[0].toUpperCase() : 'F',
-                          style: FinPilotTypography.heading3(Colors.white),
+          child: SafeArea(
+            bottom: false,
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 12, 20),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 22,
+                          backgroundColor: Colors.white.withValues(alpha: 0.2),
+                          child: Text(
+                            userName.isNotEmpty ? userName[0].toUpperCase() : 'F',
+                            style: FinPilotTypography.heading3(Colors.white),
+                          ),
                         ),
-                      ),
-                      FinPilotSpacing.gap12,
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Hi, $userName',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: FinPilotTypography.title(Colors.white).copyWith(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
+                        FinPilotSpacing.gap12,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Hi, $userName',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: FinPilotTypography.title(Colors.white).copyWith(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                            ),
-                            Text(
-                              'FinPilot Quantum Studio',
-                              style: FinPilotTypography.caption(
-                                Colors.white.withValues(alpha: 0.78),
+                              Text(
+                                'FinPilot',
+                                style: FinPilotTypography.caption(
+                                  Colors.white.withValues(alpha: 0.78),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: 'Notifications',
-                        icon: const Icon(Icons.notifications_none_rounded, color: Colors.white),
-                        onPressed: () => context.push('/notifications'),
-                      ),
-                    ],
+                        IconButton(
+                          tooltip: 'Toggle Theme',
+                          icon: Icon(
+                            Theme.of(context).brightness == Brightness.dark
+                                ? Icons.light_mode_rounded
+                                : Icons.dark_mode_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          onPressed: () => ref.read(themeProvider.notifier).toggleTheme(),
+                        ),
+                        IconButton(
+                          tooltip: 'Notifications',
+                          icon: const Icon(
+                            Icons.notifications_none_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
+                          onPressed: () => context.push('/notifications'),
+                        ),
+                        IconButton(
+                          tooltip: 'Settings',
+                          icon: const Icon(
+                            Icons.settings_outlined,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          onPressed: () => context.push('/settings'),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: fp.background,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+                  Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: fp.background,
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+                    ),
+                    child: dashboardContent,
                   ),
-                  child: dashboardContent,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
