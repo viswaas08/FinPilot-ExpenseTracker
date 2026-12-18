@@ -30,8 +30,11 @@ Description: "${sanitizePrompt(description)}"
 Amount: ₹${amount}
 Return a JSON object with fields: "category", "confidence" (0.0 to 1.0), and "merchantType".`;
 
-  const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-  const response = await model.generateContent(prompt);
+  const model = genAI.getGenerativeModel({
+    model: 'gemini-2.5-flash',
+    generationConfig: { maxOutputTokens: 512, responseMimeType: 'application/json' },
+  });
+  const response = await model.generateContent(prompt, { timeout: 20000 });
   const text = response.response.text();
 
   try {
@@ -51,7 +54,10 @@ Context: ${sanitizePrompt(contextSummary)}
 User Question: "${sanitizePrompt(question)}"
 Provide a concise, grounded, and actionable financial explanation without making up facts or providing legal/tax advice.`;
 
-  const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-  const response = await model.generateContent(prompt);
+  const model = genAI.getGenerativeModel({
+    model: 'gemini-2.5-flash',
+    generationConfig: { maxOutputTokens: 1024 },
+  });
+  const response = await model.generateContent(prompt, { timeout: 20000 });
   return response.response.text();
 }

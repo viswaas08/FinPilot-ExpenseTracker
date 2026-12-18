@@ -124,7 +124,7 @@ class BrevoEmailService {
           'subject': 'Reset your FinPilot Password',
           'htmlContent': htmlTemplate,
         }),
-      );
+      ).timeout(const Duration(seconds: 20));
 
       if (response.statusCode == 201 || response.statusCode == 200) {
         debugPrint('Brevo custom HTML email sent successfully to $recipientEmail');
