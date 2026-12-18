@@ -17,9 +17,13 @@ class SettingsRepositoryImpl {
   }
 
   UserPreferencesEntity getPreferences() {
-    final data = _hiveService.getPreferences();
-    if (data == null) return const UserPreferencesEntity();
-    return UserPreferencesEntity.fromJson(Map<String, dynamic>.from(data));
+    try {
+      final data = _hiveService.getPreferences();
+      if (data == null) return const UserPreferencesEntity();
+      return UserPreferencesEntity.fromJson(Map<String, dynamic>.from(data));
+    } catch (_) {
+      return const UserPreferencesEntity();
+    }
   }
 
   Future<void> _deleteFirestoreCollection(

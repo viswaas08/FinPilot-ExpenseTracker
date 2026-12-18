@@ -164,11 +164,12 @@ class ResponsiveGrid extends StatelessWidget {
         }
 
         final itemWidth = (constraints.maxWidth - (spacing * (cols - 1))) / cols;
+        final safeWidth = itemWidth > 0 ? itemWidth.clamp(64.0, constraints.maxWidth) : constraints.maxWidth;
         return Wrap(
           spacing: spacing,
           runSpacing: runSpacing,
           children: children
-              .map((child) => SizedBox(width: itemWidth.clamp(120.0, constraints.maxWidth), child: child))
+              .map((child) => SizedBox(width: safeWidth, child: child))
               .toList(),
         );
       },

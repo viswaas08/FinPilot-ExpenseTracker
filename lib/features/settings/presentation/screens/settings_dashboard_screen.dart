@@ -205,6 +205,57 @@ class SettingsDashboardScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 18),
 
+            // 2b. Default Bank / Account Selector (Expenses & Income)
+            LiquidGlassCard(
+              borderRadius: 16.0,
+              padding: const EdgeInsets.all(18),
+              onTap: () => _showDefaultAccountDialog(
+                context,
+                controller,
+                prefs.defaultAccountType,
+                prefs.defaultAccountName,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.account_balance_rounded,
+                      color: AppColors.primary,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Default Bank / Account',
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${prefs.defaultAccountName} (${prefs.defaultAccountType}) • Expenses & Income',
+                          style: TextStyle(color: subTextColor, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: subTextColor),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+
             // 3. Appearance & Theme Selector
             AppearanceThemeCard(
               activeThemeMode: prefs.themeMode,
@@ -568,4 +619,136 @@ class _BiometricBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+void _showDefaultAccountDialog(
+  BuildContext context,
+  SettingsController controller,
+  String currentType,
+  String currentName,
+) {
+  const accountOptions = {
+    'Bank Account': ['HDFC Bank', 'SBI', 'ICICI Bank', 'Axis Bank', 'Kotak Bank'],
+    'E-Wallet': ['PhonePe', 'Google Pay', 'Paytm', 'Amazon Pay'],
+    'Cash': ['Physical Cash'],
+  };
+
+  String selectedType = accountOptions.containsKey(currentType) ? currentType : 'Bank Account';
+  final presetList = accountOptions[selectedType]!;
+  bool isCustom = !presetList.contains(currentName);
+  String selectedName = isCustom ? presetList.first : currentName;
+  final customController = TextEditingController(text: isCustom ? currentName : '');
+
+  showDialog(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (ctx, setDialogState) {
+        final options = accountOptions[selectedType] ?? const ['Physical Cash'];
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        final textColor = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+
+        return AlertDialog(
+          title: const Text('Default Bank / Account'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Used automatically for new Expenses, Income, and all transaction types.',
+                  style: TextStyle(color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary, fontSize: 12),
+                ),
+                const SizedBox(height: 16),
+                Text('Account Type', style: TextStyle(color: textColor, fontWeight: FontWeight.w600, fontSize: 13)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: accountOptions.keys.map((type) {
+                    final active = selectedType == type;
+                    return ChoiceChip(
+                      label: Text(type),
+                      selected: active,
+                      onSelected: (val) {
+                        if (!val) return;
+                        setDialogState(() {
+                          selectedType = type;
+                          isCustom = false;
+                          selectedName = accountOptions[type]!.first;
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 16),
+                Text('Bank / Wallet', style: TextStyle(color: textColor, fontWeight: FontWeight.w600, fontSize: 13)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ...options.map((acc) {
+                      final active = !isCustom && selectedName == acc;
+                      return ChoiceChip(
+                        label: Text(acc),
+                        selected: active,
+                        onSelected: (val) {
+                          if (!val) return;
+                          setDialogState(() {
+                            isCustom = false;
+                            selectedName = acc;
+                          });
+                        },
+                      );
+                    }),
+                    if (selectedType != 'Cash')
+                      ChoiceChip(
+                        label: const Text('+ Custom'),
+                        selected: isCustom,
+                        onSelected: (val) {
+                          setDialogState(() => isCustom = val);
+                        },
+                      ),
+                  ],
+                ),
+                if (isCustom) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: customController,
+                    decoration: const InputDecoration(
+                      labelText: 'Custom Bank / Account Name',
+                      hintText: 'e.g. Citibank, Canara Bank',
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final finalName = isCustom
+                    ? (customController.text.trim().isNotEmpty
+                        ? customController.text.trim()
+                        : options.first)
+                    : selectedName;
+                await controller.updateDefaultAccount(
+                  accountType: selectedType,
+                  accountName: finalName,
+                );
+                if (dialogContext.mounted) {
+                  Navigator.of(dialogContext).pop();
+                }
+              },
+              child: const Text('Save Default'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }

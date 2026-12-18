@@ -13,6 +13,7 @@ import 'package:expense_tracker/features/auth/presentation/controllers/auth_cont
 import 'package:expense_tracker/features/expenses/domain/entities/category_entity.dart';
 import 'package:expense_tracker/features/expenses/domain/entities/expense_entity.dart';
 import 'package:expense_tracker/features/expenses/presentation/controllers/expense_controller.dart';
+import 'package:expense_tracker/features/settings/presentation/controllers/settings_controller.dart';
 
 class IncomeEntity {
   final String id;
@@ -182,8 +183,9 @@ class _IncomeTrackerScreenState extends ConsumerState<IncomeTrackerScreen> {
     final amountController = TextEditingController();
     final customAccountController = TextEditingController();
     String selectedCategory = 'Salary';
-    String selectedAccountType = 'Bank Account';
-    String selectedAccountName = 'HDFC Bank';
+    final prefs = ref.read(settingsControllerProvider).preferences;
+    String selectedAccountType = prefs.defaultAccountType;
+    String selectedAccountName = prefs.defaultAccountName;
     bool isCustomAccount = false;
 
     const categories = ['Salary', 'Freelance', 'Investments', 'Passive Income', 'Bonus', 'Other'];

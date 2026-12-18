@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:expense_tracker/core/design_system/finpilot_ui.dart';
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/theme/app_typography.dart';
 import 'package:expense_tracker/core/presentation/widgets/titanium_metric_card.dart';
@@ -103,7 +104,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               totalExpenses: state.totalExpenses,
                             ),
                             const SizedBox(height: 20),
-                            const WeeklySpendingChart(),
+                            const FinPilotCard(
+                              child: SizedBox(height: 230, child: WeeklySpendingChart()),
+                            ),
                           ],
                         ),
                       ),
@@ -127,7 +130,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                         totalExpenses: state.totalExpenses,
                       ),
                       const SizedBox(height: 20),
-                      const WeeklySpendingChart(),
+                      const FinPilotCard(
+                        child: SizedBox(height: 230, child: WeeklySpendingChart()),
+                      ),
                       const SizedBox(height: 20),
                       const GlassCashFlowBarChart(),
                       const SizedBox(height: 20),

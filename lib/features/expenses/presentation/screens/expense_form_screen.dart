@@ -9,6 +9,7 @@ import 'package:expense_tracker/core/utils/date_formatter.dart';
 import 'package:expense_tracker/features/expenses/domain/entities/category_entity.dart';
 import 'package:expense_tracker/features/expenses/domain/entities/expense_entity.dart';
 import 'package:expense_tracker/features/expenses/presentation/controllers/expense_controller.dart';
+import 'package:expense_tracker/features/settings/presentation/controllers/settings_controller.dart';
 import 'package:expense_tracker/features/expenses/presentation/widgets/composer/amount_hero_editor.dart';
 import 'package:expense_tracker/features/expenses/presentation/widgets/composer/category_selector_grid.dart';
 import 'package:expense_tracker/features/expenses/presentation/widgets/composer/payment_account_selector.dart';
@@ -74,8 +75,9 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
       _isIncome = false;
       _selectedCategory = CategoryEntity.defaultCategories.first;
       _selectedDate = DateTime.now();
-      _selectedAccountType = 'Bank Account';
-      _selectedAccountSubType = 'HDFC Bank';
+      final prefs = ref.read(settingsControllerProvider).preferences;
+      _selectedAccountType = prefs.defaultAccountType;
+      _selectedAccountSubType = prefs.defaultAccountName;
     }
   }
 

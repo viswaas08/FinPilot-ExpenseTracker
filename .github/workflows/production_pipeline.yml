@@ -56,23 +56,27 @@ jobs:
 
       - run: flutter pub get
       - name: 🔨 Build Android Release APK
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/finpilot.apk
 
       - name: 📦 Build Android App Bundle (AAB)
-        run: flutter build appbundle --release
+        run: |
+          flutter build appbundle --release
+          cp build/app/outputs/bundle/release/app-release.aab build/app/outputs/bundle/release/finpilot.aab
 
       - name: 📤 Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/finpilot.apk
           if-no-files-found: ignore
 
       - name: 📤 Upload AAB Artifact
         uses: actions/upload-artifact@v4
         with:
           name: release-aab
-          path: build/app/outputs/bundle/release/app-release.aab
+          path: build/app/outputs/bundle/release/finpilot.aab
           if-no-files-found: ignore
 
   build_web:
@@ -133,8 +137,8 @@ jobs:
           draft: false
           prerelease: false
           files: |
-            build/app/outputs/flutter-apk/app-release.apk
-            build/app/outputs/bundle/release/app-release.aab
+            build/app/outputs/flutter-apk/finpilot.apk
+            build/app/outputs/bundle/release/finpilot.aab
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

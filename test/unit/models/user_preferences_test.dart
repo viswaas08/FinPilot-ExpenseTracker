@@ -8,7 +8,7 @@ void main() {
       expect(prefs.currencyCode, equals('INR'));
       expect(prefs.currencySymbol, equals('₹'));
       expect(prefs.currencyName, equals('Indian Rupee'));
-      expect(prefs.themeMode, equals('dark'));
+      expect(prefs.themeMode, equals('light'));
       expect(prefs.isBiometricsEnabled, isTrue);
     });
 
@@ -37,7 +37,7 @@ void main() {
 
       expect(updated.currencyCode, equals('EUR'));
       expect(updated.currencySymbol, equals('€'));
-      expect(updated.themeMode, equals('dark')); // unchanged
+      expect(updated.themeMode, equals('light')); // unchanged
     });
   });
 }

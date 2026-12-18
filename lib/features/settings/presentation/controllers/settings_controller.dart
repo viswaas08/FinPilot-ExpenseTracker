@@ -78,6 +78,21 @@ class SettingsController extends StateNotifier<SettingsState> {
     state = state.copyWith(preferences: updated);
   }
 
+  Future<void> updateDefaultAccount({
+    required String accountType,
+    required String accountName,
+  }) async {
+    final updated = state.preferences.copyWith(
+      defaultAccountType: accountType,
+      defaultAccountName: accountName,
+    );
+    await _repository.savePreferences(updated);
+    state = state.copyWith(
+      preferences: updated,
+      statusMessage: 'Default account set to $accountName ($accountType)',
+    );
+  }
+
   Future<void> toggleBiometrics(bool enabled) async {
     final updated = state.preferences.copyWith(isBiometricsEnabled: enabled);
     await _repository.savePreferences(updated);
