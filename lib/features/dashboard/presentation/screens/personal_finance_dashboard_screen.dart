@@ -230,7 +230,13 @@ class _PrimaryDashboardColumn extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Recent Transactions', style: FinPilotTypography.heading3(fp.textPrimary)),
+            Expanded(
+              child: Text('Recent Transactions', style: FinPilotTypography.heading3(fp.textPrimary)),
+            ),
+            TextButton(
+              onPressed: () => context.push('/expenses'),
+              child: const Text('View All'),
+            ),
             TextButton(
               onPressed: () => context.push('/add-expense'),
               child: const Text('+ Add New'),

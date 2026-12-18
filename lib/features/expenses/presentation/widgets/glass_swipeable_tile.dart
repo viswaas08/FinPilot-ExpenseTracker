@@ -39,9 +39,9 @@ class GlassSwipeableTile extends StatelessWidget {
           onEdit();
           return false;
         } else {
-          // Swipe Left -> Delete
+          // Swipe Left -> Delete (dialog handles actual deletion)
           onDelete();
-          return true;
+          return false;
         }
       },
       // Swipe Right Background (Edit - Primary Indigo)

@@ -11,7 +11,7 @@ class GeminiService {
 
   static const String _geminiApiKey = String.fromEnvironment('GEMINI_API_KEY', defaultValue: '');
   static const String _endpoint =
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent';
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
 
   GeminiService(this._hiveService);
 

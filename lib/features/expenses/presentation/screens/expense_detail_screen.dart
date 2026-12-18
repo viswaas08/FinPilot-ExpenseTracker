@@ -1,258 +1,377 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:expense_tracker/core/presentation/widgets/glass_container.dart';
-import 'package:expense_tracker/core/presentation/widgets/glass_dialog.dart';
-import 'package:expense_tracker/core/presentation/widgets/liquid_background.dart';
-import 'package:expense_tracker/core/presentation/widgets/primary_button.dart';
-import 'package:expense_tracker/core/theme/app_colors.dart';
-import 'package:expense_tracker/core/utils/currency_formatter.dart';
+import 'package:expense_tracker/core/design_system/finpilot_ui.dart';
 import 'package:expense_tracker/core/utils/date_formatter.dart';
-import 'package:expense_tracker/features/expenses/domain/entities/category_entity.dart';
 import 'package:expense_tracker/features/expenses/domain/entities/expense_entity.dart';
 import 'package:expense_tracker/features/expenses/presentation/controllers/expense_controller.dart';
-import 'expense_form_screen.dart';
 
-class ExpenseDetailScreen extends ConsumerWidget {
+class ExpenseDetailScreen extends ConsumerStatefulWidget {
   final String expenseId;
 
   const ExpenseDetailScreen({super.key, required this.expenseId});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(expenseControllerProvider);
-    final controller = ref.read(expenseControllerProvider.notifier);
-    final theme = Theme.of(context);
+  ConsumerState<ExpenseDetailScreen> createState() => _ExpenseDetailScreenState();
+}
 
-    final expense = state.expenses.firstWhere(
-      (e) => e.id == expenseId,
-      orElse: () => ExpenseEntity(
-        id: '',
-        title: 'Not Found',
-        amount: 0.0,
-        date: DateTime.now(),
-        category: CategoryEntity.defaultCategories.first,
-        userId: '',
-      ),
+class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
+  bool _isDeleting = false;
+
+  void _navigateBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/home');
+    }
+  }
+
+  Future<void> _confirmDelete(ExpenseEntity expense) async {
+    final confirmed = await FinPilotDialog.show(
+      context,
+      title: 'Delete Transaction',
+      message: 'Are you sure you want to delete "${expense.title}"? This action cannot be undone.',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Cancel',
+      isDanger: true,
     );
 
-    if (expense.id.isEmpty) {
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isDeleting = true);
+    final success = await ref.read(expenseControllerProvider.notifier).deleteExpense(expense.id);
+
+    if (!mounted) return;
+
+    if (success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Transaction deleted.')),
+      );
+      _navigateBack();
+    } else {
+      setState(() => _isDeleting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Failed to delete transaction. Please try again.'),
+          backgroundColor: context.fpColors.error,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fp = context.fpColors;
+    final state = ref.watch(expenseControllerProvider);
+
+    ExpenseEntity? expense;
+    for (final item in state.expenses) {
+      if (item.id == widget.expenseId) {
+        expense = item;
+        break;
+      }
+    }
+
+    if (_isDeleting) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Transaction Detail')),
-        body: const Center(child: Text('Transaction record not found')),
+        backgroundColor: fp.background,
+        appBar: FinPilotAppBar(
+          title: 'Transaction Detail',
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: _navigateBack,
+          ),
+        ),
+        body: const Center(child: FinPilotLoadingState(itemCount: 2)),
       );
     }
 
-    void confirmDelete() {
-      GlassDialog.show(
-        context: context,
-        title: 'Delete Transaction',
-        child: Column(
-          children: [
-            const Text(
-              'Are you sure you want to delete this record? This action cannot be undone.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, height: 1.4),
-            ),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
+    if (expense == null) {
+      return Scaffold(
+        backgroundColor: fp.background,
+        appBar: FinPilotAppBar(
+          title: 'Transaction Detail',
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: _navigateBack,
+          ),
+        ),
+        body: Center(
+          child: Padding(
+            padding: FinPilotSpacing.cardPadding,
+            child: state.isLoading
+                ? const FinPilotLoadingState(itemCount: 2)
+                : FinPilotEmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'Transaction not found',
+                    message: 'This transaction may have been deleted or is no longer available.',
+                    actionLabel: 'Back',
+                    onAction: _navigateBack,
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: PrimaryButton(
-                    label: 'Delete',
-                    backgroundColor: AppColors.expense,
-                    onPressed: () async {
-                      Navigator.of(context).pop();
-                      final success = await controller.deleteExpense(expense.id);
-                      if (success && context.mounted) {
-                        context.pop();
-                      }
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       );
     }
 
-    return LiquidBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          title: const Text('Transaction Detail'),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => ExpenseFormScreen(initialExpense: expense),
-                  ),
-                );
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.delete_outline, color: AppColors.expense),
-              onPressed: confirmDelete,
-            ),
-            const SizedBox(width: 8),
-          ],
+    final currentExpense = expense;
+    final semanticColor = currentExpense.isIncome ? fp.income : fp.expense;
+    final accountLabel = [
+      if (currentExpense.accountType.isNotEmpty) currentExpense.accountType,
+      if (currentExpense.accountSubType.isNotEmpty) currentExpense.accountSubType,
+    ].join(' • ');
+
+    return Scaffold(
+      backgroundColor: fp.background,
+      appBar: FinPilotAppBar(
+        title: currentExpense.isIncome ? 'Income Detail' : 'Expense Detail',
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          tooltip: 'Back',
+          onPressed: _navigateBack,
         ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(20.0),
-          child: Column(
-            children: [
-              // Hero Amount Glass Container
-              GlassContainer(
-                borderRadius: 36.0,
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: expense.category.color.withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        expense.category.icon,
-                        color: expense.category.color,
-                        size: 38,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      expense.title,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${expense.isIncome ? '+' : '-'}${CurrencyFormatter.format(expense.amount)}',
-                      style: theme.textTheme.displaySmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -1.0,
-                        color: expense.isIncome ? AppColors.income : AppColors.expense,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Chip(
-                      avatar: Icon(expense.category.icon, size: 16, color: expense.category.color),
-                      label: Text(
-                        expense.category.name,
-                        style: TextStyle(
-                          color: expense.category.color,
-                          fontWeight: FontWeight.w700,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit_outlined),
+            tooltip: 'Edit Transaction',
+            onPressed: () => context.push('/edit-expense', extra: currentExpense),
+          ),
+          IconButton(
+            icon: Icon(Icons.delete_outline_rounded, color: fp.error),
+            tooltip: 'Delete Transaction',
+            onPressed: () => _confirmDelete(currentExpense),
+          ),
+          FinPilotSpacing.gap8,
+        ],
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: ResponsiveContainer(
+            maxWidth: 720,
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Hero Summary Card
+                  FinPilotCard(
+                    padding: const EdgeInsets.all(FinPilotSpacing.s24),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 60,
+                          height: 60,
+                          decoration: BoxDecoration(
+                            color: currentExpense.category.color.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(FinPilotSpacing.radiusLg),
+                          ),
+                          child: Icon(
+                            currentExpense.category.icon,
+                            color: currentExpense.category.color,
+                            size: 30,
+                          ),
                         ),
-                      ),
-                      backgroundColor: expense.category.color.withValues(alpha: 0.12),
-                      side: BorderSide.none,
+                        FinPilotSpacing.gap16,
+                        Text(
+                          currentExpense.title,
+                          style: FinPilotTypography.heading2(fp.textPrimary),
+                          textAlign: TextAlign.center,
+                        ),
+                        FinPilotSpacing.gap8,
+                        FinancialAmountText(
+                          amount: currentExpense.amount,
+                          prefix: currentExpense.isIncome ? '+' : '-',
+                          fontSize: 34,
+                          fontWeight: FontWeight.w800,
+                          color: semanticColor,
+                        ),
+                        FinPilotSpacing.gap12,
+                        Wrap(
+                          spacing: FinPilotSpacing.s8,
+                          runSpacing: FinPilotSpacing.s8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            _BadgeChip(
+                              icon: currentExpense.category.icon,
+                              label: currentExpense.category.name,
+                              color: currentExpense.category.color,
+                            ),
+                            _BadgeChip(
+                              icon: currentExpense.isIncome
+                                  ? Icons.arrow_downward_rounded
+                                  : Icons.arrow_upward_rounded,
+                              label: currentExpense.isIncome ? 'Income' : 'Expense',
+                              color: semanticColor,
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
+                  ),
+                  FinPilotSpacing.gap16,
 
-              // Metadata Glass Container
-              GlassContainer(
-                borderRadius: 36.0,
-                padding: const EdgeInsets.all(22),
-                child: Column(
-                  children: [
-                    _DetailRow(
-                      icon: Icons.calendar_today_outlined,
-                      title: 'Date & Time',
-                      value: DateFormatter.formatFull(expense.date),
+                  // Metadata Card
+                  FinPilotCard(
+                    padding: FinPilotSpacing.cardPadding,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Transaction Details',
+                          style: FinPilotTypography.title(fp.textPrimary),
+                        ),
+                        FinPilotSpacing.gap16,
+                        _DetailRow(
+                          icon: Icons.calendar_today_outlined,
+                          title: 'Date & Time',
+                          value: DateFormatter.formatFull(currentExpense.date),
+                        ),
+                        Divider(height: 24, color: fp.border),
+                        _DetailRow(
+                          icon: Icons.account_balance_wallet_outlined,
+                          title: 'Account & Payment Method',
+                          value: accountLabel.isNotEmpty
+                              ? accountLabel
+                              : (currentExpense.paymentMethod.isNotEmpty
+                                  ? currentExpense.paymentMethod
+                                  : 'Not specified'),
+                        ),
+                        if (currentExpense.payerOrVendor != null &&
+                            currentExpense.payerOrVendor!.isNotEmpty) ...[
+                          Divider(height: 24, color: fp.border),
+                          _DetailRow(
+                            icon: Icons.storefront_outlined,
+                            title: currentExpense.isIncome ? 'Payer / Client' : 'Merchant / Vendor',
+                            value: currentExpense.payerOrVendor!,
+                          ),
+                        ],
+                        if (currentExpense.tags.isNotEmpty) ...[
+                          Divider(height: 24, color: fp.border),
+                          _DetailRow(
+                            icon: Icons.label_outline_rounded,
+                            title: 'Tags',
+                            value: currentExpense.tags.join(', '),
+                          ),
+                        ],
+                        if (currentExpense.note != null && currentExpense.note!.isNotEmpty) ...[
+                          Divider(height: 24, color: fp.border),
+                          _DetailRow(
+                            icon: Icons.notes_rounded,
+                            title: 'Notes',
+                            value: currentExpense.note!,
+                          ),
+                        ],
+                      ],
                     ),
-                    const Divider(height: 24),
-                    _DetailRow(
-                      icon: Icons.swap_horiz_rounded,
-                      title: 'Transaction Type',
-                      value: expense.isIncome ? 'Income' : 'Expense',
-                      valueColor: expense.isIncome ? AppColors.income : AppColors.expense,
-                    ),
-                    if (expense.note != null && expense.note!.isNotEmpty) ...[
-                      const Divider(height: 24),
-                      _DetailRow(
-                        icon: Icons.notes_rounded,
-                        title: 'Note / Description',
-                        value: expense.note!,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
+                  ),
 
-              // Receipt Attachment Section
-              if (expense.receiptUrl != null && expense.receiptUrl!.isNotEmpty)
-                GlassContainer(
-                  borderRadius: 36.0,
-                  padding: const EdgeInsets.all(22),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                  if (currentExpense.receiptUrl != null &&
+                      currentExpense.receiptUrl!.isNotEmpty) ...[
+                    FinPilotSpacing.gap16,
+                    FinPilotCard(
+                      padding: FinPilotSpacing.cardPadding,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.receipt_outlined, color: theme.colorScheme.primary),
-                          const SizedBox(width: 10),
-                          Text(
-                            'Receipt Attachment',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
+                          Row(
+                            children: [
+                              Icon(Icons.receipt_outlined, color: fp.primary, size: 20),
+                              FinPilotSpacing.gap8,
+                              Text(
+                                'Receipt Attachment',
+                                style: FinPilotTypography.title(fp.textPrimary),
+                              ),
+                            ],
+                          ),
+                          FinPilotSpacing.gap12,
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(FinPilotSpacing.radiusMd),
+                            child: Image.network(
+                              currentExpense.receiptUrl!,
+                              width: double.infinity,
+                              height: 220,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) {
+                                return Container(
+                                  height: 120,
+                                  color: fp.secondaryBackground,
+                                  child: Center(
+                                    child: Text(
+                                      'Receipt image preview unavailable',
+                                      style: FinPilotTypography.bodySmall(fp.textSecondary),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
-                        child: Image.network(
-                          expense.receiptUrl!,
-                          width: double.infinity,
-                          height: 220,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            return Container(
-                              height: 120,
-                              color: theme.colorScheme.surfaceContainerHighest,
-                              child: const Center(
-                                child: Text('Receipt image preview unavailable'),
-                              ),
-                            );
-                          },
+                    ),
+                  ],
+
+                  FinPilotSpacing.gap24,
+
+                  // Primary Actions
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FinPilotButton(
+                          label: 'Edit',
+                          icon: Icons.edit_outlined,
+                          onPressed: () => context.push('/edit-expense', extra: currentExpense),
+                        ),
+                      ),
+                      FinPilotSpacing.gap12,
+                      Expanded(
+                        child: FinPilotButton(
+                          label: 'Delete',
+                          icon: Icons.delete_outline_rounded,
+                          variant: FinPilotButtonVariant.danger,
+                          onPressed: () => _confirmDelete(currentExpense),
                         ),
                       ),
                     ],
                   ),
-                ),
-
-              const SizedBox(height: 36),
-              PrimaryButton(
-                label: 'Back to Dashboard',
-                backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                textColor: theme.colorScheme.onSurface,
-                onPressed: () => context.pop(),
+                  FinPilotSpacing.gap32,
+                ],
               ),
-            ],
+            ),
           ),
         ),
+    );
+  }
+}
+
+class _BadgeChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  const _BadgeChip({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: FinPilotSpacing.s12,
+        vertical: FinPilotSpacing.s4,
+      ),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(FinPilotSpacing.radiusPill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          FinPilotSpacing.gap4,
+          Text(
+            label,
+            style: FinPilotTypography.caption(color).copyWith(fontWeight: FontWeight.w700),
+          ),
+        ],
       ),
     );
   }
@@ -262,43 +381,42 @@ class _DetailRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String value;
-  final Color? valueColor;
 
   const _DetailRow({
     required this.icon,
     required this.title,
     required this.value,
-    this.valueColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final fp = context.fpColors;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
-        const SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                fontWeight: FontWeight.w500,
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 18, color: fp.textSecondary),
+        ),
+        FinPilotSpacing.gap12,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: FinPilotTypography.caption(fp.textSecondary),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: valueColor ?? theme.colorScheme.onSurface,
+              FinPilotSpacing.gap4,
+              Text(
+                value,
+                style: FinPilotTypography.body(fp.textPrimary).copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );

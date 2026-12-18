@@ -14,7 +14,6 @@ import 'package:expense_tracker/features/expenses/domain/entities/category_entit
 import 'package:expense_tracker/features/expenses/presentation/controllers/expense_controller.dart';
 import 'package:expense_tracker/features/expenses/presentation/widgets/animated_search_bar.dart';
 import 'package:expense_tracker/features/expenses/presentation/widgets/glass_swipeable_tile.dart';
-import 'expense_form_screen.dart';
 
 class ExpenseListScreen extends ConsumerStatefulWidget {
   const ExpenseListScreen({super.key});
@@ -130,11 +129,7 @@ class _ExpenseListScreenState extends ConsumerState<ExpenseListScreen>
                     PrimaryButton(
                       label: 'Add Expense',
                       icon: Icons.add_rounded,
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(builder: (context) => const ExpenseFormScreen()),
-                        );
-                      },
+                      onPressed: () => context.push('/add-expense'),
                     ),
                   ],
                 ),
@@ -317,13 +312,7 @@ class _ExpenseListScreenState extends ConsumerState<ExpenseListScreen>
                         child: GlassSwipeableTile(
                           expense: item,
                           onTap: () => context.push('/expense-detail/${item.id}'),
-                          onEdit: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => ExpenseFormScreen(initialExpense: item),
-                              ),
-                            );
-                          },
+                          onEdit: () => context.push('/edit-expense', extra: item),
                           onDelete: () => _confirmDelete(item.id),
                         ),
                       ),

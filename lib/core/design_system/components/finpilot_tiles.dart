@@ -148,6 +148,10 @@ class _TransactionTileBase extends StatelessWidget {
             fontWeight: FontWeight.w700,
             color: amountColor,
           ),
+          if (onTap != null) ...[
+            FinPilotSpacing.gap4,
+            Icon(Icons.chevron_right_rounded, size: 18, color: fp.textMuted),
+          ],
         ],
       ),
     );

@@ -8,8 +8,10 @@ import 'package:expense_tracker/features/auth/presentation/screens/login_screen.
 import 'package:expense_tracker/features/auth/presentation/screens/register_screen.dart';
 import 'package:expense_tracker/features/budget/presentation/screens/budget_dashboard_screen.dart';
 import 'package:expense_tracker/features/categories/presentation/screens/category_management_screen.dart';
+import 'package:expense_tracker/features/expenses/domain/entities/expense_entity.dart';
 import 'package:expense_tracker/features/expenses/presentation/screens/expense_detail_screen.dart';
 import 'package:expense_tracker/features/expenses/presentation/screens/expense_form_screen.dart';
+import 'package:expense_tracker/features/expenses/presentation/screens/expense_list_screen.dart';
 import 'package:expense_tracker/features/navigation/presentation/screens/main_scaffold.dart';
 import 'package:expense_tracker/features/notifications/presentation/screens/notification_center_screen.dart';
 import 'package:expense_tracker/features/recurring/presentation/screens/recurring_dashboard_screen.dart';
@@ -277,20 +279,52 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
-        path: '/add-expense',
+        path: '/expenses',
         pageBuilder: (context, state) => CustomTransitionPage(
           key: state.pageKey,
-          child: const ExpenseFormScreen(),
+          child: const ExpenseListScreen(),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            return SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, 1),
-                end: Offset.zero,
-              ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
-              child: child,
-            );
+            return FadeTransition(opacity: animation, child: child);
           },
         ),
+      ),
+      GoRoute(
+        path: '/add-expense',
+        pageBuilder: (context, state) {
+          final initial = state.extra is ExpenseEntity ? state.extra as ExpenseEntity : null;
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: ExpenseFormScreen(initialExpense: initial),
+            transitionsBuilder: (context, animation, secondaryAnimation, child) {
+              return SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 1),
+                  end: Offset.zero,
+                ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+                child: child,
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/edit-expense',
+        pageBuilder: (context, state) {
+          final initial = state.extra is ExpenseEntity ? state.extra as ExpenseEntity : null;
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: ExpenseFormScreen(initialExpense: initial),
+            transitionsBuilder: (context, animation, secondaryAnimation, child) {
+              return SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 1),
+                  end: Offset.zero,
+                ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+                child: child,
+              );
+            },
+          );
+        },
       ),
       GoRoute(
         path: '/expense-detail/:id',

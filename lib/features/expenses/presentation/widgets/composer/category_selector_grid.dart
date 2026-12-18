@@ -35,6 +35,10 @@ class CategorySelectorGrid extends ConsumerWidget {
       );
     }
 
+    if (!byId.containsKey(selectedCategory.id)) {
+      byId[selectedCategory.id] = selectedCategory;
+    }
+
     final all = byId.values.toList();
     // Distinguish expense vs income categories by ordering relevant ones first
     if (isIncome) {

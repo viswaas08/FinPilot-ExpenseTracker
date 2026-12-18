@@ -153,6 +153,46 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     }
   }
 
+  Future<void> _deleteCurrent() async {
+    final initial = widget.initialExpense;
+    if (initial == null || _isSaving) return;
+
+    final confirmed = await FinPilotDialog.show(
+      context,
+      title: 'Delete Transaction',
+      message: 'Are you sure you want to delete "${initial.title}"? This action cannot be undone.',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Cancel',
+      isDanger: true,
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isSaving = true);
+    final success = await ref.read(expenseControllerProvider.notifier).deleteExpense(initial.id);
+    if (!mounted) return;
+
+    if (success) {
+      _hasChanges = false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Transaction deleted.')),
+      );
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/home');
+      }
+    } else {
+      setState(() => _isSaving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Failed to delete transaction. Please try again.'),
+          backgroundColor: context.fpColors.error,
+        ),
+      );
+    }
+  }
+
   Future<void> _submit() async {
     if (_isSaving) return;
 
@@ -299,6 +339,12 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                     onPressed: _handleBack,
                   ),
                   actions: [
+                    if (isEditing)
+                      IconButton(
+                        tooltip: 'Delete Transaction',
+                        icon: Icon(Icons.delete_outline_rounded, color: fp.error),
+                        onPressed: _isSaving ? null : _deleteCurrent,
+                      ),
                     if (isDesktop)
                       Padding(
                         padding: const EdgeInsets.only(right: FinPilotSpacing.s8),
