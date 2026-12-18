@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:expense_tracker/core/config/feature_flags_provider.dart';
 import 'package:expense_tracker/core/design_system/finpilot_ui.dart';
 import 'package:expense_tracker/core/theme/theme_provider.dart';
 import 'package:expense_tracker/core/utils/currency_formatter.dart';
@@ -572,13 +573,14 @@ class _SecondaryDashboardColumn extends StatelessWidget {
   }
 }
 
-class _CaBankActionGrid extends StatelessWidget {
+class _CaBankActionGrid extends ConsumerWidget {
   final bool isDesktop;
 
   const _CaBankActionGrid({required this.isDesktop});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final flags = ref.watch(featureFlagsProvider);
     final items = [
       (
         label: 'Accounts\nand Cards',
@@ -622,12 +624,13 @@ class _CaBankActionGrid extends StatelessWidget {
         color: const Color(0xFF3629B7),
         route: '/analytics',
       ),
-      (
-        label: 'Google\nSheets',
-        icon: Icons.table_chart_rounded,
-        color: const Color(0xFF0890FE),
-        route: '/google-sheets',
-      ),
+      if (flags.sheetsEnabled)
+        (
+          label: 'Google\nSheets',
+          icon: Icons.table_chart_rounded,
+          color: const Color(0xFF0890FE),
+          route: '/google-sheets',
+        ),
       (
         label: 'AI\nInsights',
         icon: Icons.auto_awesome_rounded,
@@ -639,7 +642,7 @@ class _CaBankActionGrid extends StatelessWidget {
     return ResponsiveGrid(
       mobileColumns: 3,
       tabletColumns: 3,
-      desktopColumns: isDesktop ? 9 : 3,
+      desktopColumns: isDesktop ? items.length : 3,
       spacing: FinPilotSpacing.s12,
       runSpacing: FinPilotSpacing.s12,
       children: items

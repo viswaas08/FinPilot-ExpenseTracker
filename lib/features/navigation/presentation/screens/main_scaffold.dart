@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:expense_tracker/core/config/feature_flags_provider.dart';
 import 'package:expense_tracker/core/design_system/finpilot_ui.dart';
 import 'package:expense_tracker/core/theme/theme_provider.dart';
 import 'package:expense_tracker/features/auth/presentation/controllers/auth_controller.dart';
@@ -98,7 +99,24 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
     });
     final fp = context.fpColors;
     final isDark = context.isDarkMode;
+    final flags = ref.watch(featureFlagsProvider);
     final sheetsController = ref.read(googleSheetsControllerProvider.notifier);
+
+    final activePages = <Widget>[
+      _pages[0],
+      if (flags.sheetsEnabled) _pages[1],
+      _pages[2],
+      _pages[3],
+      _pages[4],
+    ];
+    final activeDestinations = <FinPilotNavDestination>[
+      _destinations[0],
+      if (flags.sheetsEnabled) _destinations[1],
+      _destinations[2],
+      _destinations[3],
+      _destinations[4],
+    ];
+    final safeIndex = _selectedIndex.clamp(0, activeDestinations.length - 1);
 
     return ResponsiveLayout(
       builder: (context, tier, constraints) {
@@ -106,7 +124,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
         final isTablet = tier == ScreenTier.tablet;
         final isMobile = !isDesktop && !isTablet;
 
-        final pageTitle = _destinations[_selectedIndex].label;
+        final pageTitle = activeDestinations[safeIndex].label;
 
         final topActions = <Widget>[
           if (!isMobile) ...[
@@ -142,14 +160,14 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
               ? Duration.zero
               : const Duration(milliseconds: 200),
           child: KeyedSubtree(
-            key: ValueKey(_selectedIndex),
-            child: widget.child ?? _pages[_selectedIndex],
+            key: ValueKey(safeIndex),
+            child: widget.child ?? activePages[safeIndex],
           ),
         );
 
         return Scaffold(
           backgroundColor: fp.background,
-          appBar: (isMobile && _selectedIndex == 0)
+          appBar: (isMobile && safeIndex == 0)
               ? null
               : FinPilotAppBar(
                   title: isMobile ? 'FinPilot' : pageTitle,
@@ -168,9 +186,11 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
                         )
                       : null,
                   onSyncTap: () {
-                    if (_selectedIndex != 1) {
-                      _onItemTapped(1);
-                    } else {
+                    if (!flags.sheetsEnabled) return;
+                    final sheetsIndex = activeDestinations.indexWhere((d) => d.label == 'Sheets');
+                    if (sheetsIndex != -1 && safeIndex != sheetsIndex) {
+                      _onItemTapped(sheetsIndex);
+                    } else if (sheetsIndex != -1) {
                       sheetsController.syncNow();
                     }
                   },
@@ -180,8 +200,8 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
             children: [
               if (isDesktop)
                 FinPilotSidebar(
-                  destinations: _destinations,
-                  selectedIndex: _selectedIndex,
+                  destinations: activeDestinations,
+                  selectedIndex: safeIndex,
                   onDestinationSelected: _onItemTapped,
                   header: _SidebarBrandHeader(onTap: () => _onItemTapped(0)),
                   footer: _SidebarQuickLinks(
@@ -190,8 +210,8 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
                 )
               else if (isTablet)
                 FinPilotNavigationRail(
-                  destinations: _destinations,
-                  selectedIndex: _selectedIndex,
+                  destinations: activeDestinations,
+                  selectedIndex: safeIndex,
                   onDestinationSelected: _onItemTapped,
                   leading: Padding(
                     padding: const EdgeInsets.symmetric(vertical: FinPilotSpacing.s12),
@@ -214,8 +234,8 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
           ),
           bottomNavigationBar: isMobile
               ? FinPilotBottomNavigation(
-                  destinations: _destinations,
-                  selectedIndex: _selectedIndex,
+                  destinations: activeDestinations,
+                  selectedIndex: safeIndex,
                   onDestinationSelected: _onItemTapped,
                 )
               : null,

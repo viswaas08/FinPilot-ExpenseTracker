@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,8 +53,9 @@ class ExpenseTrackerApp extends ConsumerWidget {
         systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
       ),
       child: MaterialApp.router(
-        title: 'FinPilot 2.0',
+        title: 'FinPilot',
         debugShowCheckedModeBanner: false,
+        scrollBehavior: const FinPilotScrollBehavior(),
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
         themeMode: themeMode,
@@ -66,4 +68,16 @@ class ExpenseTrackerApp extends ConsumerWidget {
       ),
     );
   }
+}
+
+class FinPilotScrollBehavior extends MaterialScrollBehavior {
+  const FinPilotScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+      };
 }

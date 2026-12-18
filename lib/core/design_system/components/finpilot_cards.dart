@@ -249,7 +249,33 @@ class _BalanceCardState extends State<BalanceCard> {
       totalIncome: widget.totalIncome,
       totalExpense: widget.totalExpense,
     );
-    return [allSlide, ...widget.accounts];
+    if (widget.accounts.isNotEmpty) {
+      return [allSlide, ...widget.accounts];
+    }
+    return [
+      allSlide,
+      const WalletAccountSlide(
+        accountName: 'Primary Bank',
+        accountType: 'Bank Account',
+        balance: 0,
+        totalIncome: 0,
+        totalExpense: 0,
+      ),
+      const WalletAccountSlide(
+        accountName: 'Digital Wallet',
+        accountType: 'E-Wallet',
+        balance: 0,
+        totalIncome: 0,
+        totalExpense: 0,
+      ),
+      const WalletAccountSlide(
+        accountName: 'Physical Cash',
+        accountType: 'Cash',
+        balance: 0,
+        totalIncome: 0,
+        totalExpense: 0,
+      ),
+    ];
   }
 
   @override
