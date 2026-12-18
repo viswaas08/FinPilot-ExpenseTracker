@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -214,13 +215,26 @@ class AuthRepositoryImpl implements AuthRepository {
         if (fbUser == null) {
           throw const AuthFailure(message: 'User registration failed: user profile is empty');
         }
-        await fbUser.updateDisplayName(formattedName);
+        try {
+          await fbUser.updateDisplayName(formattedName);
+        } catch (_) {}
         if (!fbUser.emailVerified) {
           try {
             await fbUser.sendEmailVerification();
           } catch (_) {}
         }
         final canonicalUid = await CanonicalIdentity.resolveAndBindForFirebaseUser(fbUser);
+        try {
+          await FirebaseFirestore.instance.collection('users').doc(canonicalUid).set(
+            {
+              'email': email,
+              'displayName': formattedName,
+              'updatedAt': FieldValue.serverTimestamp(),
+              'createdAt': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true),
+          );
+        } catch (_) {}
         final stableId = _deriveStableUserId(email, canonicalUid);
         final user = UserEntity(
           id: stableId,

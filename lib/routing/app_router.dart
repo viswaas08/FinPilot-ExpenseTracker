@@ -25,12 +25,26 @@ import 'package:expense_tracker/features/income/presentation/screens/income_trac
 import 'package:expense_tracker/features/pricing/presentation/screens/pricing_plans_screen.dart';
 import 'package:expense_tracker/features/google_sheets/presentation/screens/google_sheets_screen.dart';
 
+class _AuthRouterRefreshNotifier extends ChangeNotifier {
+  _AuthRouterRefreshNotifier(Ref ref) {
+    ref.listen<AuthState>(authControllerProvider, (prev, next) {
+      if (prev?.isAuthenticated != next.isAuthenticated ||
+          prev?.isAdmin != next.isAdmin) {
+        notifyListeners();
+      }
+    });
+  }
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authControllerProvider);
+  final refreshNotifier = _AuthRouterRefreshNotifier(ref);
+  ref.onDispose(refreshNotifier.dispose);
 
   return GoRouter(
     initialLocation: '/home',
+    refreshListenable: refreshNotifier,
     redirect: (BuildContext context, GoRouterState state) {
+      final authState = ref.read(authControllerProvider);
       final isAuthenticated = authState.isAuthenticated;
       final isAdmin = authState.isAdmin;
       final isLoggingIn = state.matchedLocation == '/login' ||
